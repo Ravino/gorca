@@ -1,6 +1,7 @@
-# ADR-0029: Synthetic nodes: virtual containers and virtual buttons in the model
+# ADR-0029: Synthetic nodes: virtual containers, buttons and checkable controls in the model
 
-Status: **Proposed** (r1, 2026-10-26). Owner: architect. **Implementation note (2026-12-21):**
+Status: **Proposed** (r1, 2026-10-26; **r2 amendment 2026-12-25** adds the third kind
+`Checkable`, §8). Owner: architect. **Implementation note (2026-12-21):**
 SN-1 containers, the button mechanism, the manifest/guest declaration surface, the model/bridge
 resolution and the translator pass are implemented in the WebDoc writer (`gorca-model::synth`,
 `gorca-plugin-host` manifest/host, `gorca-core` `PluginBridge`/`FuseStage`/`Translator`), gated by
@@ -251,4 +252,72 @@ Dependency: the category-feed fix (SN-5) must be merged before SN-1's quick-nav 
 
 ## 7. Changelog
 
+**r2 (2026-12-25)** — virtual checkable controls (§8): third synthetic kind `Checkable` built
+from a first-party `show = checkbox` offer, role Checkbox, read-only state mirror of the host's
+`Check`/`Select` facts, verified activation. Owner challenge to the "no fake checkbox" rule.
+`docs/reports/2026-12-25-architect-virtual-checkbox.md`.
+
 **r1 (2026-10-26)** — initial proposal.
+
+## 8. Amendment r2 (Proposed 2026-12-25): virtual checkable controls
+
+Where this section and §2 differ, this section wins. Report:
+`docs/reports/2026-12-25-architect-virtual-checkbox.md`; related ADR-0028 r5, ADR-0040 r2.
+
+- **Third kind; §2's "exactly two kinds" is replaced.** Synthetic nodes have three kinds:
+  Container, Button and **Checkable**. A Checkable is a leaf inserted right after its host, built
+  from a first-party (T2) virtual action offered with `show = checkbox` (ADR-0028 r5). It has
+  `role = SemRole::Checkbox`, no children, no `SynthRole`, and is counted with containers and
+  buttons against the same `MAX_SYNTH_NODES = 256` total; the per-owner 64-container bound, the
+  depth-2 container bound and the ≤256 members bound are unchanged. At most one Checkable per
+  host; a host may also have one virtual Button and attached actions.
+- **Model.** `SynthKind::Checkable { host: DocNodeId, action: u16 }` (same `SynthKey` = owner
+  slot + host anchor + owner-local action id); `Dissolve::StateUnavailable` and
+  `Dissolve::NativeControlPresent` added. Placement and ordering among a host's controls follow
+  the Button rules (leaf after host, action id ascending). `SynthInfo.kind` distinguishes it;
+  `resync` restores it from `SynthInfo`; `explain` names plugin/owner, host, action and state
+  source.
+- **Read-only state mirror (SN-I7).** The Checkable owns no state. Its published `SemEntry`
+  copies the host's fused state: `sem.check` if it is On/Off/Mixed; else `sem.select` On→On,
+  Off→Off; both present and disagreeing = conflict; neither = unavailable. Unavailable/conflict
+  → not built (or dissolved `StateUnavailable`). `SemRole::Checkbox`, `known(Group::Check)`,
+  provenance `Derived`, `SYNTHETIC` stays set; `sem_rev` bumps when state or name changes. No
+  consumer special case (SN-5 unchanged).
+- **No duplicate native control (SN-I8).** Never built when the host or a visible descendant is
+  a native checkable role (`Checkbox`, `MenuItemCheckbox`, `MenuItemRadio`, `Radio`, `Switch`)
+  or the host itself has `Check::On/Off`; the engine's real control is used. Never built for a
+  secret host/parent/sensitive app/private document (existing SN-4 secret rules apply; dissolve
+  `Secret`).
+- **Name.** Stable catalog label of the action (state-independent; e.g. "Select message" /
+  «Выделить сообщение») plus the host's published name as context, whitespace-normalized and
+  truncated on a char boundary to 80 chars (`label, host_snippet`; omit when host name empty).
+  Recomputed when the host name changes. The plugin never supplies host text; the host composes
+  from the already-published host name (PR-0: speech output unfiltered; synthetic names are
+  published-view only, never persisted into content/vector/graph/experience layers).
+- **Activation and verification (SN-I9).** Enter on the Checkable, the host's primary/actions
+  menu, or `actions.perform` runs the host's offered action plan under the existing executor
+  and abort rules. The expected value is read at run start from the host state (Off→On,
+  On→Off, Mixed→On; unavailable = Changed). After the last step the core waits up to 300 ms for
+  the host's published `Check`/`Select` state to equal it; timeout = `Failed(Unverified)` with
+  the spoken "No effect" sentence, no retry and no optimistic flip; late real changes still
+  mirror and update the control. Activation target is the observed host/descendant/awaited node
+  through ADR-0040 (`activate` step is preferred; `invoke`/`pointer` remain valid and are
+  verified by the core). A synthetic node is never a target and never reaches a connector or the
+  bridge (SN-I1 unchanged).
+- **Tiers, presentation, gates.** T2 first-party only; T3/T3-trusted requests degrade to
+  `Attached` (no synthetic node), exactly like buttons. Governed by `report.virtual_buttons`
+  (hides the stop, keeps the action and host state); no new report key or announcement kind
+  (checked/not checked are existing `compose` fields).
+- **Lifetime.** Dissolves on withdraw, host/parent removal, scope close, source mask, secret,
+  native control appearance, state unavailable/conflict, limit; a cursor on it re-anchors to the
+  host via `cursor_chain`. Containers spanning the host move its controls with it (SN-2's
+  "synthetic button" reads "synthetic control").
+- **WIT.** No new `structure` interface: the declaration rides ADR-0028 r5's `show-as.checkbox`
+  in `gorca:ext@0.12.0` (manifest version 4); `SynthKind::Checkable` is internal model/writer
+  detail, never a source/WIT type.
+
+**Invariants added:** **SN-I7** Checkable state is a read-only mirror of host facts, never local
+or optimistic; **SN-I8** no Checkable without a resolved, conflict-free state, non-secret host
+and no native checkable duplicate (otherwise withheld/dissolved); **SN-I9** Checkable activation
+runs the host action plan and is verified by host state reaching the expected value; timeout is
+a spoken failure, never a local flip or retry.

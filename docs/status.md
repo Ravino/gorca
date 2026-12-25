@@ -1,12 +1,33 @@
 # gorca status and roadmap
 
-As of 2026-12-25, the latest public release is **0.10.1**, a test-only fix-forward patch over the
-immutable **0.10.0** quick-win batch (and immutable `v0.9.0`–`v0.9.3` releases): it fixes the
-X-6 privacy-epoch unit-test timing assertion that failed the `v0.10.0` tag and main CI core
-shards normal+CPU-disabled, and re-verifies the secret-only `whereami` golden in English and
-Russian (`info_golden_tests` 4/4); it changes no runtime, schema 13, default, CLI, package layout
-or asset set. **0.10.0** (early alpha, quick-win batch "works out of the box everywhere"): a
-working screen reader for GNOME on Debian 13. It adds:
+As of 2026-12-25, the latest public release is **0.11.0**, an early-alpha feature release: it
+adds the opt-in W-2 Web Bridge wired end to end through the source-neutral `Activate` ladder
+(first-party `gorca-web` extension, static-musl `gorca-webbridge` native host and daemon bridge
+actor, required first-party T2 `web-events` grant, up to eight concurrent extension connections,
+explicit mode-0600 `gorca webbridge install|uninstall|status` manifests), schema 14
+`[webbridge] enabled = false` (restart-scoped, forced off in safe/shadow mode, stamp-only 13→14
+migration), WIT 0.12 / manifest 4 with `activate` and the virtual checkable control
+(`show = checkbox`, ADR-0028 r5 / ADR-0029 r2 / ADR-0040 r2; Telegram Web selection checkbox
+"Select message"/«Выделить сообщение» mirroring the real `.Message` row state and verifying
+activation within 300 ms), terminal/desktop representation fixes (`browse.map` allowed and bound
+in focus, native/desktop/terminal map fallback wording, X-7 terminal privacy boundary), and the
+optional `gorca-webbridge` Debian package (six binary packages, portable host/extension assets and
+explicit installer guidance). The reviewer re-check accepted the work: all four must-fix findings
+fixed (web-events grant, activation routing, concurrent connections, non-web privacy), no
+blocker. Residuals: the W-2a browser-emulator E2E (16/16 emulator, 17/17 edge checks) was rerun
+green in the private sandbox on the final tree (protocol 21/21; no gorca daemon → Rust bridge →
+emulator E2E yet); live browser verification with owner profiles, signed/policy extension
+distribution and the general origin UX are pending (shipped
+manifests list only `https://web.telegram.org/*`); `gorca doctor webbridge` and Q-7 signing remain
+follow-ups; explicit `children`/`focus-or-window`/`any` verification speaks "No effect" through
+the shared unverified path although ADR-0040 §2.6 intended report-only timeouts; the non-web
+privacy allowance keys on absent web `tag` facts; a wrong-connection reply drops the pending entry
+before filtering by connection (low risk). The previous **0.10.1** was a test-only fix-forward
+patch over the immutable **0.10.0** quick-win batch (and immutable `v0.9.0`–`v0.9.3` releases): it
+fixes the X-6 privacy-epoch unit-test timing assertion that failed the `v0.10.0` tag and main CI
+core shards normal+CPU-disabled, and re-verifies the secret-only `whereami` golden in English and
+Russian (`info_golden_tests` 4/4); it changes no runtime, schema, default, CLI, package layout or
+asset set. **0.10.0** (early alpha, "works out of the box everywhere") added:
 
 - universal representation coverage and a stale-while-rebuild field cache for native apps,
   terminal and desktop scopes (not only web documents), with one coalesced background rebuild and
@@ -27,14 +48,6 @@ working screen reader for GNOME on Debian 13. It adds:
   priority and Click activation fallback; W-0 real-event and Gecko geometry measurements; and
   ADR-0040 (generic web activation event capability) as Proposed with the W-2/W-3 roadmap.
 
-The reviewer re-check accepted the batch: all 6 must-fix findings fixed, no blocker. Residuals
-disclosed: source-side `aria-details` target mapping is not wired yet (real `aria-details` with no
-resolved target answers "details unavailable"), "page refreshed" wording can apply to a non-web
-app with browse enabled, the blind-user study is still deferred, no qualified weights pack is
-bundled, piuparts has not been run, the owner apt key ceremony and signed apt publication are
-pending, GNOME Shell 49 is unverified, live takeover remains owner-only, and 0.9d4 (72 h soak and
-security/licence audit incl. legal `LICENSE-EXCEPTION` review) stays in the backlog.
-
 The previous **0.9.3** patch (2026-12-24) was a fix-forward release over the immutable `v0.9.2`,
 `v0.9.1` and `v0.9.0` tags/releases/assets (AccessKit acceptance-metric wait, dash-shell apt
 staging step, `gorca-fact-api` slice-time flake); 0.9.0 was the release candidate (0.9a–0.9c
@@ -51,12 +64,13 @@ is made; `LICENSE-EXCEPTION` remains DRAFT. See
 [`docs/plan/checklists/0.9.0.md`](plan/checklists/0.9.0.md) and
 [`docs/plan/study-protocol.md`](plan/study-protocol.md). 0.8.1 added the real-app corpus pipeline
 and a local-only opt-in candidate pack (`gorca-own-weights-real-v1`, not bundled). The latest
-public release, `v0.10.1`, is available from
-[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.10.1) as a portable static Linux
-x86_64 bundle (daemon, host-glibc braille helper sidecar, extensions, first-party plugin
-packages, cue sounds, settings app, Shell helper and installer), together with the five Debian
-packages, source package, `.buildinfo` and unsigned apt staging. `v0.10.0` and `v0.9.0`–`v0.9.3`
-assets remain published and unchanged. The apt repository is not live yet: signed publication awaits the
+public release, `v0.11.0`, is available from
+[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.11.0) as a portable static Linux
+x86_64 bundle (daemon, host-glibc braille helper sidecar, Web Bridge host and extension assets,
+extensions, first-party plugin packages, cue sounds, settings app, Shell helper and installer),
+together with the six Debian packages (including `gorca-webbridge`), source package, `.buildinfo`
+and unsigned apt staging. `v0.10.1`, `v0.10.0` and `v0.9.0`–`v0.9.3` assets remain published and
+unchanged. The apt repository is not live yet: signed publication awaits the
 owner key ceremony. 0.8.1 packages are not published.
 
 This page is the user-facing feature board: what works today, what is known to be rough, and how
@@ -69,14 +83,16 @@ the remaining work is grouped into release blocks. Detailed engineering records 
   opening gorca, takeover, Orca import, key-map basics, braille helper) and the
   [command reference](user-guide/commands.md).
 - Install and verify: follow [`docs/user-guide/install.md`](user-guide/install.md). The portable
-  0.10.1 distribution is a plain binary at `/usr/local/bin/gorca`; the installer also installs
-  the host-glibc braille helper at `/usr/local/libexec/gorca/gorca-braille-helper` and verifies
-  the pinned first-party plugin packages under `/usr/lib/gorca/addons`. Download
-  `gorca-0.10.1-linux-x86_64.tar.gz` and its `.sha256` from
-  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.10.1), verify the checksum,
+  0.11.0 distribution is a plain binary at `/usr/local/bin/gorca`; the installer also installs
+  the host-glibc braille helper at `/usr/local/libexec/gorca/gorca-braille-helper`, the Web
+  Bridge host and extension assets under `/usr/local/libexec/gorca/gorca-webbridge` and
+  `/usr/local/share/gorca/webbridge` (load the extension explicitly and run `gorca webbridge
+  install`), and verifies the pinned first-party plugin packages under `/usr/lib/gorca/addons`.
+  Download `gorca-0.11.0-linux-x86_64.tar.gz` and its `.sha256` from
+  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.11.0), verify the checksum,
   extract it and run `./install.sh --system` (preview with `--dry-run`, check with `--verify`);
   from a source checkout, `make release` then `tools/install-dev.sh --system` does the same. The
-  0.10.1 release also attaches the five `.deb` packages and unsigned apt staging; the signed apt
+  0.11.0 release also attaches the six `.deb` packages and unsigned apt staging; the signed apt
   repository is not live until the owner key ceremony and `apt-repo` publication, so install
   `.deb`s from the release assets or wait for the signed repository.
 - Braille is optional. It needs a running BrlAPI server with a display (usually `brltty`) and the
@@ -223,7 +239,9 @@ the remaining work is grouped into release blocks. Detailed engineering records 
   also names links from their subtree text, targets the message row host for the message-menu
   virtual button, hides decorative `.message-select-control` nodes while keeping real interactive
   controls, labels empty-named native check/button controls, and hides an unused selection toolbar
-  through the existence patch (pin `7f5de7e5…`). Third-party site-scoped and
+  through the existence patch (pin `7f5de7e5…`). In 0.11.0, selection
+  mode also offers a virtual **Select message** checkbox (WIT 0.12 / manifest 4) mirroring the
+  `.Message` row's `Select` state and activating the real row click. Third-party site-scoped and
   application-scoped plugins can be installed and trusted from the CLI; the plugin SDK preview
   (`gorca plugin sdk`, `new`, `build`, `docs/guide/writing-a-plugin.md`) builds standalone
   packages, application scopes use the pinned `gorca.system-scopes` data package, schema 7 adds
@@ -244,10 +262,35 @@ the remaining work is grouped into release blocks. Detailed engineering records 
   follow/return with `ActionOrigin` and pointer `at`/`outside` geometry; key injection,
   `aria-actions`, connector menu merging, `actions.perform` and the chooser-based action menu
   remain; W-1 adds plugin `Check` state, browse list-item selection speech and `ActionClass`
-  priority with Click activation fallback); read-only graph seams and `gorca debug graph-export` (CLI preview on a fixture source,
+  priority with Click activation fallback; 0.11.0 adds the virtual checkable
+  control, a third `Checkable` synthetic leaf (`show = checkbox`, WIT 0.12 / manifest 4) that
+  mirrors host `Check`/`Select` state read-only and verifies activation within 300 ms); read-only graph seams and `gorca debug graph-export` (CLI preview on a fixture source,
   not yet a live source); fact-source runtime (wired into core/daemon in 0.2.0, with per-writer
   `FactRuntime` scopes, epochs/TTL/revocation/quarantine/release, plugin S4 admission and daemon
   `fact_grant`/safe-mode mapping; no live browser-bus fact source yet).
+- **Web Bridge (0.11.0, preview, opt-in; schema 14 [webbridge](user-guide/webbridge.md)):**
+  an optional first-party `gorca-web` browser extension plus the `gorca-webbridge` native host
+  dispatches fixed audited in-page recipes (`click`, `double_click`, `context_menu`, `toggle`,
+  `select`, `expand`) for activation requests AT-SPI cannot satisfy (href-less `@mentions`,
+  delegated click handlers, context menus, selection rows, native/custom checkboxes). All
+  activation surfaces (browse/elements Enter, review activation, mouse item left/right clicks
+  and context menu, plugin `activate` actions and virtual checkables) route through the
+  source-neutral `Activate` ladder (engine action → bridge → pointer fallback only after a
+  pre-dispatch refusal); the bridge rung requires the first-party T2 `web-events` grant
+  (manifest 4) and a ready bridge for the browser/origin, with up to eight concurrent extension
+  connections (Firefox and Chromium coexist). Two-key consent: the browser's per-origin host
+  permission (shipped manifests currently only `https://web.telegram.org/*`) plus
+  `[webbridge] enabled = true` (default `false`, restart, forced off in safe/shadow mode);
+  manifests are written only by `gorca webbridge install` and reported by
+  `gorca webbridge status`. It never executes scripts, sends page text or mutates the DOM,
+  fails closed on secret/private/hidden/covered/ambiguous/ungranted targets (native/non-web
+  documents are not privacy-gated; unknown-privacy web documents are refused before the engine
+  rung), and verifies with the declared `state`/`children`/`focus-or-window`/`any` kinds
+  (default 300 ms state for toggle/select/expand; "No effect" once, no retry, no optimistic
+  flip). Released in 0.11.0; the W-2a prototype emulator E2E was rerun green on the final tree
+  in the private sandbox (protocol 21/21; no daemon → Rust bridge → emulator E2E yet), and live
+  browser verification, signed/policy distribution and the `gorca doctor webbridge` view remain
+  follow-ups.
 - **Representation preview (released in 0.6.0; on by default from schema 13):** schema 10
   `[experimental]` `representation` unlocks `info.coverage`, the "Scope coverage" chooser and
   `browse.coverage_alternative` across every scope (native apps, terminal and desktop, not only
@@ -257,7 +300,7 @@ the remaining work is grouped into release blocks. Detailed engineering records 
   bumps and X-5/X-6/X-10 secret marks drop entries and close choosers immediately, and an open
   chooser refreshes at most once per stale state. All four presets bind the quick-access preview commands in focus, browse and
   review (`gorca+alt+c` coverage, `gorca+alt+l` coverage chooser, `gorca+alt+a` alternative,
-  `gorca+alt+r` related, `gorca+alt+g` gist, `gorca+alt+m` content map in browse/review). The field math is exact integer fixed-point over a text-free graph snapshot,
+  `gorca+alt+r` related, `gorca+alt+g` gist, `gorca+alt+m` content map in focus, browse and review). The field math is exact integer fixed-point over a text-free graph snapshot,
   with corrected fixed-denominator coverage, heuristic requirement/weight tables and a
   diagnostic-only channel optimisation. Related vectors are deterministic hashed n-grams with
   HMAC-SHA-256 session keys, RAM-only (96 MiB logical store accounting), no persistence, model,
@@ -409,7 +452,25 @@ the remaining work is grouped into release blocks. Detailed engineering records 
   it needs the owner's authenticated Telegram Web session; automated tests use the sanitized
   fixture/replay and mock hit tests and do not prove live AT-SPI geometry/action/pointer
   behaviour. href-less anchors (`@mentions`, sender titles) stay unfixed in 0.5.1: Gecko exposes
-  no action or usable extents and no connector DOM-click capability exists.
+  no action or usable extents and no connector DOM-click capability exists; the
+  0.11.0 Web Bridge adds an opt-in activation path where installed, granted and `web-events`
+  allowed.
+- Web Bridge (0.11.0, preview): users must load the unpacked/packaged
+  `gorca-web` extension explicitly (no installer or package touches a browser profile), grant
+  the site origin (the shipped manifests list only `https://web.telegram.org/*`; other origins
+  need an extension build change until the general origin UX lands) and opt in with
+  `[webbridge] enabled = true` plus the plugin `web-events` grant (first-party T2 only).
+  Revocation applies to the next accepted request; a request already past resolve can still
+  dispatch within the 150 ms window. Only top-frame targets work (cross-origin iframes, closed
+  shadow roots and deep/ambiguous descriptors are unsupported), synthetic events have
+  `isTrusted = false` so pages requiring trusted input fail closed or stay unverified, and the
+  `gorca doctor webbridge` diagnostics view is a follow-up. The W-2a prototype emulator checks
+  were rerun green in the private sandbox on the final tree (protocol 21/21; all captured frames
+  clean); coverage still lacks a gorca daemon → Rust bridge actor → emulator end-to-end run and
+  live browser verification. Virtual checkable controls are first-party T2 only, are
+  withheld/dissolved on
+  missing/conflicting state or a native checkable, and appear only when `report.virtual_buttons`
+  is on.
 - Plugins are experimental and may miss pages when a site changes its markup (Telegram Web is the
   example); the statistical scheduler is available but not the default. Third-party application
   plugins stay off any scope with a terminal node (slice 12h, terminal credential entry, is
@@ -506,10 +567,14 @@ the remaining work is grouped into release blocks. Detailed engineering records 
 - Braille is optional and depends on runtime packages the installer does not install:
   `libbrlapi0.8` (or `brltty`), `liblouis20` and `liblouis-data`. Without the helper or these
   libraries braille reports Unavailable; speech and the rest of gorca are unaffected.
-- Distribution status: `v0.10.1`, `v0.10.0`, `v0.9.3`, `v0.9.2`, `v0.9.1`, `v0.9.0` (and `v0.8.1`/`v0.8.0`/`v0.7.0`/`v0.6.0`/`v0.5.1`/`v0.5.0`/`v0.4.2`/`v0.4.0`/`v0.4.1` and older) are public source and binary releases on
-  GitHub Releases; 0.9.1–0.9.3 are fix-forward patches over immutable earlier releases, 0.10.0 is the quick-win feature batch, 0.10.1 is its test-only fix-forward patch (immutable 0.10.0 assets unchanged), and all include Debian packages, a source package and unsigned apt staging as
+- Distribution status: `v0.11.0`, `v0.10.1`, `v0.10.0`, `v0.9.3`, `v0.9.2`, `v0.9.1`, `v0.9.0` (and `v0.8.1`/`v0.8.0`/`v0.7.0`/`v0.6.0`/`v0.5.1`/`v0.5.0`/`v0.4.2`/`v0.4.0`/`v0.4.1` and older) are public source and binary releases on
+  GitHub Releases; 0.9.1–0.9.3 are fix-forward patches over immutable earlier releases, 0.10.0 is the quick-win feature batch, 0.10.1 is its test-only fix-forward patch (immutable 0.10.0 assets unchanged), 0.11.0 is the W-2 Web Bridge / virtual checkable feature release (immutable earlier assets unchanged), and all include Debian packages, a source package and unsigned apt staging as
   release assets, while the signed apt repository is not published yet (owner key ceremony
-  pending). piuparts has not been run; GNOME Shell 49 is unverified. Settings, file formats and interfaces can still change.
+  pending). piuparts has not been run; GNOME Shell 49 is unverified. The 0.11.0 release
+  adds an optional sixth Debian package (`gorca-webbridge`, recommended by `gorca`; five `.deb`s
+  attached in unsigned staging because the keyring awaits the owner key ceremony) and the
+  portable host/extension assets; the published 0.10.1 release and its five packages are
+  unchanged. Settings, file formats and interfaces can still change.
 
 ## Release blocks
 
@@ -533,6 +598,7 @@ start from what is actually left.
 | **0.8** (released as `v0.8.0`) | Block 0.8.0: Layered contracts, compute completion, adaptive experience and map preview | One contract pipeline for all channels, local target experience heuristics, a content map and optional own weights, with faster compute | Implemented and released in 0.8.0 (2026-12-23); slices 0.8a–0.8f, 0.8g docs synced; must-fix round done; reviewer re-check completed (M1/M3/M4/M5/M6 fixed, M2/M7 resolved in release staging; R2-1 fixed, R2-2 disclosed). Schema 12 `[experimental]` (`experience`, `experience_heuristics`, `experience_model`, `experience_map`, `learned_weights`; active `map_surface`), all off by default/restart/safe-mode off/stamp-only 11→12 migration; `gorca-layer` contracts/envelopes/L0–L7 DAG/states/degrade codes/truth separation/augmentation groups; `gorca-exp` `exp.heur.v1` + `gorca.exp.v1` checkpoint codec; `gorca-map` SOM + anchored update; core experience/map workers; commands `info.suggestions`, `browse.map`, `browse.experience_map` (reserved), `experience.reset` and six `report.*` toggles; en/ru; `exp_*`/`map_*`/`exp_layer_*`/`repr_weights_*` counters; `gorca.weights.v1` codec/verifier, deterministic Python pipeline, synthetic fixture pack, learned operators and `similarity.v3` with closed-form fallback; `gorca weights verify --weights-pack=PATH`; completed `gorca-cpu` f32/matrix kernels, deterministic elementary functions, exact-preserving screening, x86 tiers + NEON code, `xtask` rule 18, CI matrix and manual SDE/qemu jobs. Final evidence run `gates-20261223T184002Z-TAZPkX` (release, `powersave`, load ~4.8–6.1, 0 failed steps) is PARTIAL: PASS LC-G1/G2/G3/G10, CD-T1/T2/T8, SCHEMA-12, N2, X5-X6-X10, COUNTERS-HEALTH; PARTIAL LC-G4 (key→speech Δ0.014 ms; suggestion query/checkpoint stall unmeasured), LC-G5, LC-G6, LC-G7 (held-out quality gate not met: bundled pack `pack_gate_qualified = false`, held-out degraded MRR@10 delta mean −0.01111 CI [−0.03196, +0.00974] n=12; must not ship/enable in production), LC-G8, LC-G9, CD-B1/bench, nested CB-7; CD-P open. D=512 SOM build 2k p95 58.75 ms / 10k 363.13 ms, update 8.20/43.64 ms, `trust@10` 0.9700, predict p99 0.109 µs, checkpoint 168 B `0600`/`0700`, canary 0; CPU host vs `GORCA_CPU_DISABLE=all` fused 10k 0.670/1.261 ms (earlier 0.640/1.226 and 0.913/1.769; 0.8b2 0.954/1.628), 100k 9.375/12.762 ms, semantic alt 10k 0.700/1.269 ms; portable CB-6 fused 100k p99 21.06 ms > 20 ms limit disclosed (host 10.35 ms pass; isolated rerun 13.49 ms pass). Released in 0.8.0. Deferred: GRU/`gorca.exp.v2`, experience map/`Mode::Map`, plugin hint runtime, grouped Related, encryption. See the [adaptive layers guide](user-guide/adaptive-layers.md) and [checklist](plan/checklists/adaptive-layers.md); ADR-0038/0039 Accepted (r1). Patch **0.8.1** (2026-12-24) is a fix-forward release: green tag CI (CPU job toolchain components and test isolation) plus the real-app corpus training pipeline/report and an opt-in, unbundled candidate weights pack; runtime defaults and schema 12 are unchanged. |
 | **0.9** (released as `v0.9.0`; patches `v0.9.1`, `v0.9.2`, `v0.9.3`) | Block 0.9.0: release candidate | An installable, supported product for a wider closed cohort | Released 2026-12-24 (0.9a–0.9c adaptive previews off by default, 0.9d0 fixes, 0.9d1 Debian packages/apt tooling, 0.9d2 takeover/read-only Orca import, 0.9d3 onboarding/tutorial/help/doctor and docs, 0.9d5 study protocol). Patch `v0.9.1` (2026-12-24) fixes the 0.9.0 tag's Debian source CI checkout/epoch and timing-sensitive CI tests (visible SKIP for debug predict latency, CI-relaxed functional worker waits) and splits/parallelizes CI/CD; `v0.9.0` tag/release/assets stay immutable; no runtime/schema/default/CLI changes. Patch `v0.9.2` (2026-12-24) fixes the Cargo 1.99 offline boolean in source-package vendoring (`GORCA_VENDOR_OFFLINE` normalized, default false; Debian defaults true), which was the only red job on the `v0.9.1` tag; `v0.9.0`/`v0.9.1` assets stay immutable; no runtime/schema/default/CLI changes. Patch `v0.9.3` (2026-12-24) fixes the two CI-only failures on the `v0.9.2` tag (AccessKit acceptance-metric wait; apt-repo container `shell: bash`) and the `gorca-fact-api` slice-time test flake exposed on main; `v0.9.0`–`v0.9.2` assets stay immutable; no runtime/schema/default/CLI changes. Schema 12; no global default bindings (map-mode defaults only in `[keymap.map]` while `Mode::Map` is active); command table 356 (317 implemented/39 planned). RC evidence `rc-gates-20261224T152230Z-reUT6s` PARTIAL (13 PASS / 5 PARTIAL / 0 FAIL): LC-G4/G7/G8/G9/STUDY-PROTOCOL partial as disclosed. Debian `.deb`s/source package/unsigned apt staging attached to the release; Lintian 2.122 passed locally (`--fail-on error`, warnings only); **piuparts not run**, **owner apt key ceremony and signed `apt-repo` publication pending**, GNOME Shell 49 unverified, live takeover owner-only, no weights pack bundled. **0.9d4 (72 h soak, security/licence audit incl. legal `LICENSE-EXCEPTION` review) moved to backlog** by the owner decision of 2026-12-24 (required before GA/1.0; `LICENSE-EXCEPTION` still DRAFT). See [checklist](plan/checklists/0.9.0.md). |
 | **0.10** (released as `v0.10.0`; patch `v0.10.1`) | Quick-win batch: works out of the box everywhere | Close the schema 13 default-on bundle and the remaining planned NVDA M7 commands with a universal representation cache | Released 2026-12-25 (0.10a/b/c/e2/w1 quick batch): schema 13 defaults implemented preview layers, plugins, vactions and synthetic structures on with per-key `false` kill-switches and safe mode forcing experimental off (`learned_weights` stays false, no qualified pack bundled); four presets bind quick-access chords; universal representation coverage/cache for native apps/terminal/desktop with stale-while-rebuild and immediate privacy/secret drops; all 38 planned M7 quick-nav/info commands plus `gorca.quit` (355 implemented / 1 planned `debug.explain_last`); Telegram Web selection/checkbox/menu/link fixes, tightened decorative hide rule, pin `7f5de7e5…`; W-1 plugin Check state, browse list-item selection speech, `ActionClass` priority and Click fallback; W-0 real-event/Gecko measurements; ADR-0040 Proposed generic web activation with W-2/W-3 roadmap. Reviewer re-check accepted the batch (all 6 must-fix fixed, no blocker). Patch **0.10.1** (2026-12-25) is a test-only fix-forward over immutable `v0.10.0`: X-6 privacy-epoch test accepts the intended multi-step bump and re-verifies the secret-only `whereami` golden in en/ru; no runtime/schema/default/CLI/package changes; `v0.10.0` tag/release/assets unchanged. Residuals: `aria-details` source target mapping unavailable, "page refreshed" wording for a non-web app with browse enabled, blind-user study deferred, piuparts unrun, owner apt key ceremony pending, GNOME Shell 49 unverified, 0.9d4 backlog (`LICENSE-EXCEPTION` DRAFT). See [notes](release/0.10.0-rc-notes.md), [0.10.1 notes](release/0.10.1-rc-notes.md). |
+| **0.11** (released as `v0.11.0`) | W-2 Web Bridge, virtual checkable control, terminal/desktop fixes | Optional browser activation where AT-SPI has no action, a read-only virtual checkbox mirror, and a six-package Debian set with the bridge host | Released 2026-12-25: W-2 Web Bridge wired end to end through the source-neutral `Activate` ladder (first-party `gorca-web` extension assets under `/usr/share/gorca/webbridge/{firefox,chromium}`, static-musl native host `/usr/libexec/gorca/gorca-webbridge`, daemon bridge actor and socket, closed proto-1 native messaging with fixed audited recipes `click`/`double_click`/`context_menu`/`toggle`/`select`/`expand`, two-key consent, `gorca webbridge install|uninstall|status`); reviewer must-fix round fixed: first-party T2 `web-events` grant required (manifest 4) for `activate` steps/effects and bridge dispatch, all activation surfaces route through `Activate` with the engine → bridge → pointer ladder, up to eight concurrent bridge connections (Firefox/Chromium coexist), native/non-web documents not privacy-gated while unknown-privacy web documents fail closed, and `state`/`children`/`focus-or-window`/`any` verify kinds implemented; schema 14 `[webbridge] enabled = false` (restart, safe/shadow mode off, stamp-only 13→14 migration, defaults block byte-equal); WIT 0.12 / manifest 4 `activate` and the third `Checkable` synthetic leaf (`show = checkbox`, ADR-0028 r5, ADR-0029 r2, ADR-0040 r2; Telegram Web selection checkbox, `report.virtual_buttons` gate, T3 degrades); Telegram Web manifest pin `d746a1b56fb780d8e588379d516871c34cd585d0ed4c12c0c3db14fad690`; terminal/desktop representation fixes (`browse.map` allowed and bound in focus, native/desktop/terminal map fallback wording, X-7 terminal privacy boundary wording); optional `gorca-webbridge` Debian package (six binary packages; `gorca` recommends it, no maintainer scripts or profile edits) and portable bundle host/extension assets with `gorca webbridge install` guidance. Reviewer re-check (2026-12-25): all four must-fix findings fixed, no blocker. Residuals: W-2a prototype emulator E2E was rerun green in the private sandbox on the final tree (protocol 21/21; no daemon → Rust bridge → emulator E2E yet); live browser verification, signed/policy extension distribution and general origin UX pending; `gorca doctor webbridge` and Q-7 signing open; explicit verify-kind timeout speech/ADR wording mismatch; piuparts unrun, apt key ceremony pending, GNOME Shell 49 unverified, `LICENSE-EXCEPTION` DRAFT. See [notes](release/0.11.0-rc-notes.md), [review](reports/2026-12-25-reviewer-block011.md), [Web Bridge guide](user-guide/webbridge.md). |
 | **1.0** | General availability | Public release for any Debian 13 / GNOME 48 user | Stabilise 0.9; blind testers other than the developer complete onboarding and one week of use; no open crash, silence or security bug; extension interface frozen and documented; upgrade and uninstall verified. |
 
 For traceability, each block maps to existing internal records in `docs/plan/phase-3.md` §1.1:
@@ -550,6 +616,7 @@ released in 0.7.0, CB-7 partial; on by default from schema 13); Block 0.8.0 — 
 completion, experience heuristics, content map and own weights preview (ADR-0038 and ADR-0039
 Accepted r1; slices 0.8a–0.8f implemented and released in 0.8.0, 0.8g docs synced, final evidence
 `gates-20261223T184002Z-TAZPkX` PARTIAL with LC-G7 quality gate failed and bundled pack
-non-qualified, reviewer re-check completed; on by default from schema 13 except `learned_weights`); 0.9 and
-1.0 — full distribution, release candidate and general availability (packaging and
-release-process design records not written yet).
+non-qualified, reviewer re-check completed; on by default from schema 13 except `learned_weights`);
+0.11.0 (released 2026-12-25) — W-2 Web Bridge, WIT 0.12 / manifest 4 virtual checkable
+control (ADR-0028 r5, ADR-0029 r2, ADR-0040 r2), schema 14 and `gorca-webbridge` packaging; 0.9 and 1.0 — full distribution, release candidate and general availability
+(packaging and release-process design records not written yet).

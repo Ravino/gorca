@@ -157,9 +157,11 @@ The six earlier keys (`representation`, `related`, `summaries`, `semantic_graph`
 `semantic_alternative`) and their effective rules are unchanged.
 
 - **Migration:** schema bumps are stamp-only edits that keep comments, unknown keys and explicit
-  values. Schema 11 migrates to schema 12, and schema 12 migrates to schema 13 (`schema = 13`):
-  absent keys take the new defaults, explicit `false` values survive. Fixtures are
-  `crates/gorca-config/tests/fixtures/schema11.toml` and `schema12.toml`.
+  values. Schema 11 migrates to schema 12, schema 12 to schema 13 and schema 13 to schema 14
+  (`schema = 14`; `[webbridge] enabled = false` comes from the schema-14 default): absent keys
+  take the new defaults, explicit `false` values survive. Fixtures are
+  `crates/gorca-config/tests/fixtures/schema11.toml` and `schema12.toml`, plus inline schema
+  13→14 tests.
 - **Config check:** `gorca config check` reports a warning diagnostic when a dependent key is set
   without its parent (`experience_heuristics`/`experience_model`/`experience_map` without
   `experience`; `map_surface` without `representation` and `semantic_graph`; `learned_weights`
@@ -174,13 +176,13 @@ The six earlier keys (`representation`, `related`, `summaries`, `semantic_graph`
   review: `info.coverage`, `browse.coverage_list`, `browse.coverage_alternative`,
   `browse.related`, `info.suggestions`, `browse.experience_map`, `browse.gist`,
   `notifications.list`, `input.command_list`, `onboarding.start` and `experience.reset` on
-  `gorca+alt+c/l/a/r/s/e/g/n/h/o/x`; `browse.map` on `gorca+alt+m` in browse and review only;
+  `gorca+alt+c/l/a/r/s/e/g/n/h/o/x`; `browse.map` on `gorca+alt+m` in focus, browse and review;
   `map.open` and `map.source` on `gorca+alt+shift+m`/`s`; map navigation and `map.exit` in
   `[keymap.map]`. Override or unbind any of them in `[keymap.<context>]` or with
   `gorca ctl commands bind`.
 
-`info.suggestions` is available in focus, browse and review; `browse.map` in browse and review;
-`browse.experience_map` in focus, browse and review; `experience.reset` in any context; `map.*`
+`info.suggestions` is available in focus, browse and review; `browse.map` in focus, browse and
+review; `browse.experience_map` in focus, browse and review; `experience.reset` in any context; `map.*`
 commands in map mode, and `map.open`/`map.source` in focus, browse, review and map.
 
 ### Suggestions chooser (`info.suggestions`)
@@ -277,8 +279,8 @@ chooser exposes only the localized reason wording, never scores.
 
 ## Content map (`browse.map`)
 
-With `representation`, `semantic_graph` and `map_surface` effective, `browse.map` (browse or
-review context) opens a chooser of the non-empty cells of a deterministic Kohonen SOM built from
+With `representation`, `semantic_graph` and `map_surface` effective, `browse.map` (focus,
+browse or review context) opens a chooser of the non-empty cells of a deterministic Kohonen SOM built from
 the already-built content backend `node_views`: every eligible block with a fused unit vector
 (512 dimensions, active 448) is an item. The map is RAM-only, text-free and advisory; it never
 writes facts, the field, `phi`, `psi`, status or exports, and it is not persisted.
@@ -308,14 +310,17 @@ writes facts, the field, `phi`, `psi`, status or exports, and it is not persiste
   jumps to the first live member through the existing `JumpTo` effect and speaks it with normal
   wording; numeric scores and distances are never spoken.
 - **Cold start and fallback:** a missing map queues a bounded background build from the content
-  index (or requests the content index first when it is not ready) and falls back explicitly to
-  the elements list; a pending, failed or fallback map also opens the elements list. The fallback
-  notice "content map is not available; showing the elements list" is subject to
-  `report.map_fallback` (true, toggle `report.map_fallback_toggle`). A scope with fewer than 12
+  index (or requests the content index first when it is not ready). In a web browse document it
+  falls back explicitly to the elements list; in native, desktop and terminal scopes there is no
+  elements list, so it says "content map is not available" instead of the web-only "not in a web
+  page". A pending, failed or fallback map follows the same path. The fallback notice is subject
+  to `report.map_fallback` (true, toggle `report.map_fallback_toggle`). A scope with fewer than 12
   items, fewer than 2 filled cells, zero variance/rank below two axes, or no eligible items
   produces a structural fallback reason (`empty`, `small-data`, `degenerate`, `few-cells`) and
-  the chooser says "map not useful for this scope, showing the elements list" under the same
-  report key. With `map_surface` ineffective, `browse.map` answers "content map is not enabled".
+  says "map not useful for this scope" (plus "showing the elements list" in a web browse
+  document) under the same report key. With `map_surface` ineffective, `browse.map` answers
+  "content map is not enabled". Terminal content (X-7 off) reports the terminal privacy boundary
+  for coverage, related and the content map instead of a map result.
 - **Metrics:** QE, median squared QE, topographic error, empty-cell fraction, maximum load ratio,
   filled cells and item count are diagnostics/tests only; `map_builds`, `map_updates`,
   `map_failures` and `map_bytes` are counters. The pure `gorca-map` crate exposes a non-text
@@ -547,6 +552,32 @@ one line per kernel with its chosen implementation and numeric class.
   under `GORCA_CPU_DISABLE=all` and a `cpu-matrix` job over `""`, `all`, `avx2`, `avx2,fma`,
   `avx2,fma,sse4.1`; Intel SDE (`-nhm`, `-hsw`, `-skx`, `-icx`) and `qemu-aarch64` jobs are manual
   and unverified, so they claim no coverage and never benchmark.
+
+## Virtual checkable controls (0.11.0)
+
+WIT 0.12 / manifest 4 adds a virtual checkable control (`show = checkbox`, ADR-0028 r5,
+ADR-0029 r2) for first-party `Toggle`/`Select` non-destructive actions. It is a model-only
+synthetic `Checkable` leaf (role checkbox) placed after its real host; it never owns state,
+never creates DOM and is never sent to a connector or the Web Bridge. Its checked value is a
+read-only mirror of the host's published `Check`/`Select` state: it is withheld or dissolved
+when the state is absent or conflicting, when the host is secret, or when a native checkable is
+already present. Third-party offers degrade to an attached action (no synthetic node). The
+accessible name is the stable action label plus a bounded host-name context (for example
+"Select message, …, checkbox, not checked" / «Выделить сообщение, …»); the label does not flip
+between select/unselect.
+
+Activation (Enter on the control, the host's primary action, the actions menu or
+`actions.perform`) runs the action's normal plan through the source-neutral `Activate` ladder
+(engine action → bridge → pointer fallback) and verifies that the host's published state
+reaches the expected value within 300 ms; timeout speaks "No effect" once with no retry and no
+optimistic flip. An action that uses a WIT 0.12 `activate` step must hold the manifest-4
+`web-events` grant (first-party T2 only), including for bridge dispatch. `report.virtual_buttons` governs whether the stop appears in browse, object
+navigation, elements list and quick nav (`quicknav.*.checkbox`); silencing it keeps the action
+in the actions menu and the host's own `Select` state. In Telegram Web, selection mode offers
+the **Select message** checkbox backed by the real `.Message` row click and `Select` facts;
+the selection count, toolbar and batch actions remain the real page controls. It appears only
+in selection mode and dissolves on exit. See also the [Web Bridge guide](webbridge.md) for
+activation through the optional browser bridge.
 
 ## Known limitations
 

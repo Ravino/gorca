@@ -2,7 +2,7 @@
 
 Status: implemented 2026-12-20 and shipped in the `v0.1.0` GitHub release bundle; static
 libxkbcommon 1.7.0 and the UPX-compatible identity unit shipped in `v0.1.1` and continue through
-`v0.8.0` (v0.1.0's
+`v0.11.0` (v0.1.0's
 static-musl binary could not dlopen the distribution's glibc `libxkbcommon.so.0`, so
 Russian/other layouts fell back to US-only quick-navigation grabs, and its identity unit set
 `MemoryDenyWriteExecute=yes`, which crashed the UPX-packed helper). Companion documents: [`debian.md`](debian.md)
@@ -23,6 +23,15 @@ Beside the daemon the bundle ships a **host-glibc `gorca-braille-helper` sidecar
 glibc `libbrlapi`/`liblouis`, so the helper is a separate dynamically linked process that loads
 them at runtime; without the helper or its optional libraries, braille reports `Unavailable` and
 everything else keeps working.
+
+The bundle also ships the optional **Web Bridge** (ADR-0040 W-2, preview, config default
+`[webbridge] enabled=false`): a static-musl native-messaging host at
+`libexec/gorca/gorca-webbridge` and the first-party `gorca-web` WebExtension assets at
+`share/gorca/webbridge/{chromium,firefox}/` (`manifest.json`, `background.js`, `content.js`).
+The installer places them at `PREFIX/libexec/gorca/gorca-webbridge` and
+`PREFIX/share/gorca/webbridge`, but never loads an extension into a browser and never creates a
+native-messaging manifest: the user loads the extension explicitly and runs
+`gorca webbridge install --browser firefox,chromium` (see [`webbridge.md`](#web-bridge-host-and-gorca-web-webextension)).
 
 ## Portability target (measured)
 
@@ -76,8 +85,11 @@ Prerequisites (Debian/Ubuntu):
 ```sh
 rustup target add x86_64-unknown-linux-musl
 sudo apt-get install --no-install-recommends musl-tools upx-ucl \
-    meson ninja-build bison curl
+    meson ninja-build bison curl python3
 ```
+
+`build-bundle.sh` additionally needs `python3` to build and validate the `gorca-web`
+WebExtension assets with `contrib/webbridge/tools/build_extension.py`.
 
 Other distros: any musl C compiler named `x86_64-linux-musl-gcc` or `musl-gcc` (wasmtime's C
 helpers, zstd-sys and libxkbcommon need it), meson + ninja + bison (and curl or wget) to build
@@ -115,14 +127,18 @@ tools/release/build-bundle.sh --target-dir /tmp/gorca-release-target --out /tmp/
 - `--keep-unpacked` — also write `FILE.unpacked`.
 - `--braille-helper-out FILE` — output path for the host-glibc `gorca-braille-helper` (default:
   `gorca-braille-helper` beside `--out`); `--no-braille-helper` skips it.
+- `--webbridge-out FILE` — output path for the static-musl `gorca-webbridge` host (default:
+  `gorca-webbridge` beside `--out`); `--no-webbridge` skips it.
 
-`build-bundle.sh` builds the portable binary and the host-glibc helper by default and keeps
-`--no-portable` as the escape hatch for the previous native glibc build (the helper is still
-included). `--no-upx` skips packing. `--build-only DIR` writes `DIR/gorca` (plus
-`DIR/gorca.portable.env` for portable), `DIR/gorca-braille-helper`, `DIR/extensions/` and
-`DIR/plugins/`; the package job's `--no-build --bin build-out/gorca` reads that sidecar and
-the sibling helper automatically (or pass `--braille-helper PATH` to `build-bundle.sh`) and
-records in `MANIFEST.txt`:
+`build-bundle.sh` builds the portable binary, the host-glibc helper and the static-musl Web
+Bridge host by default and keeps `--no-portable` as the escape hatch for the previous native
+glibc build (the helper and Web Bridge host are still included). `--no-upx` skips packing.
+`--build-only DIR` writes `DIR/gorca` (plus `DIR/gorca.portable.env` for portable),
+`DIR/gorca-braille-helper`, `DIR/gorca-webbridge`, `DIR/webbridge/` (gorca-web WebExtension
+assets), `DIR/extensions/` and `DIR/plugins/`; the package job's
+`--no-build --bin build-out/gorca` reads that sidecar and the sibling helper, Web Bridge host
+and `webbridge/` tree automatically (or pass `--braille-helper PATH`, `--webbridge-host PATH`,
+`--webbridge-ext DIR` to `build-bundle.sh`) and records in `MANIFEST.txt`:
 
 ```text
 binary_static=yes
@@ -138,6 +154,14 @@ braille_helper_sha256=<sha256>
 braille_helper_libc=glibc
 braille_helper_static=no
 braille_helper_runtime_libs=libbrlapi.so.0.8,libbrlapi.so.0,liblouis.so.20,liblouis.so
+webbridge_host_path=libexec/gorca/gorca-webbridge
+webbridge_host_size=<bytes>
+webbridge_host_sha256=<sha256>
+webbridge_host_libc=musl
+webbridge_host_static=yes
+webbridge_extension_path=share/gorca/webbridge
+webbridge_extension_version=<manifest version>
+webbridge_extension_browsers=chromium,firefox
 ```
 
 Prebuilt binaries without a sidecar are still accepted by `--no-build` for compatibility; static
@@ -183,6 +207,45 @@ and `install.sh` alongside it.
   `SHA256SUMS` covers the helper file like every other bundle file.
 - **Pre-publish audit:** `tools/release/pre-publish-audit.sh --bundle` fails if the helper is
   missing, not executable, or not a dynamic glibc ELF.
+
+## Web Bridge host and gorca-web WebExtension
+
+- **Paths:** the host is `libexec/gorca/gorca-webbridge` in the bundle and
+  `PREFIX/libexec/gorca/gorca-webbridge` after installation (the path expected by
+  `gorca webbridge install` on a `/usr` install); the extension assets are
+  `share/gorca/webbridge/{chromium,firefox}/` in the bundle and
+  `PREFIX/share/gorca/webbridge/{chromium,firefox}/` after installation. The assets are plain
+  unpacked files for the user to load in the browser (Chromium/Chrome: `chrome://extensions` →
+  Load unpacked; Firefox: temporary add-on via `about:debugging` or a signed package).
+- **Build:** the host is built statically for `x86_64-unknown-linux-musl`
+  (`cargo build --release --locked --target x86_64-unknown-linux-musl -p gorca-webbridge --bin
+  gorca-webbridge`) and verified static (no `PT_INTERP`/`NEEDED`, not UPX-packed).
+  `build-portable.sh` builds it beside the portable binary by default; `build-bundle.sh` always
+  stages it. The WebExtension assets are built by
+  `python3 contrib/webbridge/tools/build_extension.py --out DIR`, which copies `extension/src`
+  with the Chromium (pinned `key`, MV3 `service_worker`) and Firefox (gecko id
+  `gorca-web@gorca.local`, MV3 `background.scripts`) manifests; the builder and
+  `build-bundle.sh` validate both trees (exactly `manifest.json`, `background.js`,
+  `content.js`, non-empty, MV3 `gorca-web`, pinned IDs).
+- **Installer:** `tools/install-dev.sh --system` installs the host to
+  `PREFIX/libexec/gorca/gorca-webbridge` (source: `--webbridge-host PATH`,
+  `GORCA_WEBBRIDGE_BIN`, the sibling of `--bin`, or an automatic host-target build from the
+  source tree) and the assets to `PREFIX/share/gorca/webbridge` (source:
+  `--webbridge-ext-src DIR`, `GORCA_WEBBRIDGE_EXT_SRC`, the sibling `webbridge/` tree, or an
+  automatic build into the Cargo target directory); the dev layout keeps the host beside
+  `GORCA_BIN` and the assets under `XDG_DATA_HOME/gorca/webbridge`. `--webbridge-ext-dir DIR`
+  overrides the asset destination; `--no-webbridge` skips host and assets. `install.sh` passes
+  the bundled host and assets explicitly. `--verify` checks the host mode 0755/ELF and the
+  asset tree modes and manifests; `--uninstall` removes the host and assets and their empty
+  directories. The installer prints the explicit `gorca webbridge install` command (with
+  `--host PREFIX/libexec/gorca/gorca-webbridge` when the prefix is not `/usr`); it never runs
+  it and never touches browser profiles.
+- **No post-install manifests:** neither the bundle installer nor the Debian package writes a
+  native-messaging manifest or a browser profile entry. `gorca webbridge install` remains an
+  explicit user action.
+- **Pre-publish audit:** `tools/release/pre-publish-audit.sh --bundle` fails if the host is
+  missing, not executable, not static (PT_INTERP/NEEDED), UPX-packed, or if either browser's
+  three extension files are missing/empty or the manifests are invalid.
 
 ## UPX
 
@@ -241,6 +304,14 @@ readelf -d libexec/gorca/gorca-braille-helper | grep libc.so.6
 ldd libexec/gorca/gorca-braille-helper        # libc.so.6 + libgcc_s.so.1 only (libraries are dlopen'd)
 grep '^braille_helper' MANIFEST.txt
 grep gorca-braille-helper SHA256SUMS
+
+# Web Bridge host + gorca-web WebExtension assets:
+file libexec/gorca/gorca-webbridge               # ELF 64-bit ... statically linked
+readelf -l libexec/gorca/gorca-webbridge         # no INTERP
+readelf -d libexec/gorca/gorca-webbridge         # no NEEDED
+ls share/gorca/webbridge/{chromium,firefox}      # manifest.json background.js content.js
+grep '^webbridge_' MANIFEST.txt
+grep -E 'gorca-webbridge|share/gorca/webbridge' SHA256SUMS
 tools/private-session.sh --no-display --quiet -- bin/gorca ...  # daemon + plugins smoke
 
 # Static xkbcommon + Russian layout:
@@ -256,9 +327,10 @@ Both GitHub Actions (`.github/workflows/ci.yml`) and GitLab CI (`.gitlab-ci.yml`
 `x86_64-unknown-linux-musl` target alongside `wasm32-wasip2`. The build job runs
 `tools/release/build-bundle.sh --build-only build-out`, which produces the portable UPX-packed
 `gorca` (with statically linked libxkbcommon), its `gorca.portable.env` sidecar and the
-host-glibc `build-out/gorca-braille-helper`; the package job runs
-`build-bundle.sh --no-build --bin build-out/gorca ...` and picks up the sidecar and the sibling
-helper automatically. `tools/release/ci-env.sh` checks the musl target, musl compiler,
+host-glibc `build-out/gorca-braille-helper`, the static-musl `build-out/gorca-webbridge` host
+and the `build-out/webbridge/` gorca-web assets; the package job runs
+`build-bundle.sh --no-build --bin build-out/gorca ...` and picks up the sidecar, the sibling
+helper, the Web Bridge host and the sibling `webbridge/` tree automatically. `tools/release/ci-env.sh` checks the musl target, musl compiler,
 meson/ninja/bison, curl-or-wget, UPX, `readelf`, the x86_64 host and the
 `x86_64-unknown-linux-gnu` host toolchain before jobs start. No `pkg-config`, `libzstd-dev`,
 `libbrlapi-dev` or `liblouis-dev` package is required. The libxkbcommon tarball is cached under

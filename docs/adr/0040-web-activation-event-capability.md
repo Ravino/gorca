@@ -1,6 +1,7 @@
 # ADR-0040: Web activation and event-dispatch capability (generalizing DOM-click)
 
-- **Status:** Proposed (r1, 2026-12-25). Design only; no code is implemented by this ADR.
+- **Status:** Proposed (r1, 2026-12-25; **r2 amendment 2026-12-25**, §10: virtual checkable
+  controls, `show-as.checkbox`, WIT 0.12 timing). Design only; no code is implemented by this ADR.
 - **Date:** 2026-12-25
 - **Deciders:** architect (contract, layers, security/privacy, slices); owner for Q-1..Q-8 in §9;
   orchestrator for slice order and whether W-3 ships before or with W-2.
@@ -28,15 +29,16 @@
   (DOM dispatch); W-3 exact-point trusted pointer; W-4 learned recipes; W-5 WebExt identity and
   frames/shadow DOM; W-6 beyond web / upstream contracts.
 - **WIT / manifest / config:** one breaking bump `gorca:ext@0.12.0` adds the `activate` step
-  (W-2b); manifest version 4 adds the `web-events` grant and the `activate` effect; config
-  schema 13 adds `[webbridge] enabled = false` (preview flag) and bridge diagnostics. No WIT
-  change in W-1.
+  and (r2) `show-as.checkbox`, landing with W-1b (§10); manifest version 4 adds `show =
+  checkbox`, the `activate` effect and (at W-2b) the `web-events` grant; config schema 14 (next free after 0.10.0's schema 13) adds
+  `[webbridge] enabled = false` (preview flag) and bridge diagnostics.
 
 ## 0. Changelog
 
 | Rev | Date | Change |
 |---|---|---|
 | r1 | 2026-12-25 | Proposed. Generalizes the Telegram-specific "DOM-click" workaround into a source-owned activation contract: semantic `activate` step in the closed effect set, Web Bridge (WebExtension content script + native-messaging host) that dispatches fixed event recipes on resolved real DOM nodes, opt-in learned recipes from real user gestures, exact-point pointer through the helper, fail-closed/consent/privacy rules, W-0..W-6 slices. |
+| r2 | 2026-12-25 | Owner challenge: virtual checkable controls (ADR-0029 r2, ADR-0028 r5). WIT 0.12 adds `show-as.checkbox` together with `activate` and can land in W-1b; checkable activation uses `activate` with state verification; native checkboxes stay native; selection facts unchanged. |
 
 ## 1. Context
 
@@ -206,8 +208,8 @@ bitflags! {
   (`ActivationCaps::{EngineActions, EventDispatch, ExactPoint, Learned}`) and a `BridgeState`
   (`Absent | Connecting | Ready { proto } | Denied | Stale`). The core never names a browser,
   extension or recipe (WA-9).
-- **Virtual actions (WIT 0.12, W-2b):** the closed `step` set gains
-  `activate(activation-step)` where
+- **Virtual actions (WIT 0.12, W-1b per r2):** the closed `step` set gains
+  `activate(activation-step)` and `show-as` gains `checkbox` (ADR-0028 r5, ADR-0029 r2) where
   ```wit
   enum activate-intent { primary, double-click, context-menu, toggle, select, expand }
   record activation-step {
@@ -219,12 +221,13 @@ bitflags! {
   `invoke(target, action-code)` remains **engine-native action only** (G-4 completed for the
   classes `ActionClass` already declares at `crates/gorca-model/src/vact.rs:127-137`).
   `pointer`, `hover`, `keys`, `await-node`, `focus`, `scroll-into-view`, `cursor` are unchanged.
-  New step code in the audit line `steps=<kinds>`; manifest permission grant `web-events` and
-  offer-actions effect `activate` (manifest version 4).
+  New step code in the audit line `steps=<kinds>`; manifest permission grant `web-events` (W-2b)
+  and offer-actions effect `activate` (manifest version 4).
 - **Targets:** `Host`, `Sub`, `SubMatch` (manifest selector), `Awaited` — exactly the existing
   `step-target`. A synthetic node (`NodeKey::Synth`, ADR-0029) is never a target and never
-  reaches a source (WA-1). A virtual button is a presentation leaf whose action's `target` is
-  the real host or descendant; running it executes the real handler on the real node.
+  reaches a source (WA-1). A virtual button or virtual checkable (ADR-0029 r2, ADR-0028 r5) is
+  a presentation leaf whose action's `target` is the real host or descendant; running it
+  executes the real handler on the real node and, for a checkable, verifies the real host state.
 
 ### 2.3 Web Bridge architecture
 
@@ -428,11 +431,14 @@ without blocking any actor.
 - **Actions menu (L4, ADR-0028):** native actions first; offered actions grouped by owner; an
   action containing `activate` appears normally. Its hint/availability counts the capability
   when any rung is available (L3 pointer counts only if helper is allowed).
-- **Virtual buttons and synthetic nodes (ADR-0029):** unchanged presentation; the synthetic
-  button runs its host's action (usually `activate` on a real descendant). Containers never
-  host actions; synthetic nodes never enter a descriptor or handle. Selection state stays
-  facts (`Select::On/Off`), not fake checkboxes; real checkbox inputs use L0/L1 and their own
-  checked state.
+- **Virtual buttons, virtual checkables and synthetic nodes (ADR-0029 r2):** a synthetic button
+  runs its host's action (usually `activate` on a real descendant). A virtual checkable
+  (ADR-0028 r5, `show = checkbox`) is a synthetic leaf whose checked state is a read-only mirror
+  of the host's published `Check`/`Select` facts and whose activation is a host action verified
+  against the real state; it is withheld/dissolved when state is absent, conflicting, secret or
+  a native checkable exists (SN-I7..SN-I9). Containers never host actions; synthetic nodes never
+  enter a descriptor or handle. Real checkbox inputs stay native (L0/L1); host `Select` facts
+  remain the only source of truth (no invented state).
 - **Chooser / commands:** no new default bindings. `actions.perform` (plugin command, AC-3)
   and `ChooserEffect::RunCommand` use the same executor and permissions; an explicit
   `web.events` status command may be added for diagnostics without a binding (Q-6).
@@ -441,13 +447,16 @@ without blocking any actor.
   checkpoint data or graph annotations; they contain no text and are not user content.
 - **W-1 offline cover:** Telegram's message menu (fix join/pointer path), quote reply (native
   `invoke click`), selection state/toolbar/menu/header/profile and native media buttons work
-  without the bridge where the engine gives an action or usable geometry. Href-less mentions
-  and sender titles remain unavailable offline until W-2; this is stated, not hidden.
+  without the bridge where the engine gives an action or usable geometry. W-1b adds the virtual
+  checkable (ADR-0029 r2) and `activate` with engine/pointer rungs, so message selection works
+  offline; href-less mentions and sender titles remain unavailable offline until W-2, stated
+  not hidden.
 
 ### 2.9 Delivery and packaging
 
-- **WIT/manifest/config:** WIT 0.12 (W-2b) adds `activate`; manifest version 4 adds the
-  `web-events` grant and reason; config schema 13 adds `[webbridge] enabled = false` (preview)
+- **WIT/manifest/config:** WIT 0.12 (W-1b per r2) adds `activate` and `show-as.checkbox`;
+  manifest version 4 adds `show = checkbox` and the `activate` effect, and (W-2b) the
+  `web-events` grant and reason; config schema 14 (next free) adds `[webbridge] enabled = false` (preview)
   and read-only status counters for `gorca doctor`. No config key is required for per-origin
   permission (the browser is the source of truth; gorca reads the bridge's granted-origin
   list). Any new user-visible notice follows the `report.*` rule.
@@ -565,8 +574,9 @@ file/agent matrix is in the report §5.
 |---|---|---|---|
 | **W-0 Measurement & recipe goldens** | Private session with Firefox ESR + Chromium: record real event sequences for primary/context/double/toggle/key; test `dispatchEvent` vs `.click()` default actions; resolve descriptor feasibility on sanitized Telegram DOM; measure viewport↔AT-SPI mapping; Gecko mention extents re-probe | — | Report with recipe tables and Go/No-go for W-2/W-3; fixtures in `tests/web/events/` |
 | **W-1 Fast minimal (no bridge)** | Complete `Invoke` `ActionClass` wiring via `Action.GetName(i)` (G-4); unify Enter/`review.activate`/mouse item activation on an `ActivationRequest` with L0 + L3; Telegram plugin R&D 4.1 fixes (remove primary menu, quote blockquote `invoke click`, exclude quote title from link patch, selection state/toolbar/menu/header/profile, transcribe label); synthetic button ordering; residual join/pointer tests | — | Telegram menu/quote/selection/toolbar/profile work offline; mentions/sender explicitly still unavailable; tests green |
+| **W-1b (r2) Virtual checkable + WIT 0.12** | Third synthetic kind `Checkable` (ADR-0029 r2), `show = checkbox` (ADR-0028 r5), read-only host `Check`/`Select` mirror, verified toggle, name composition, admission/bounds/dissolve, Telegram selection checkbox migration to `activate(toggle)` with engine/pointer rungs; WIT 0.12 adds `activate` + `show-as.checkbox`, manifest 4; no bridge | — | Private-session selection checkbox matrix (toggle flips real Select, no effect → "No effect", decode/decorative handled); SN-I7..SN-I9 unit tests |
 | **W-2a Bridge transport** | `gorca-webbridge` host, daemon socket actor + `BridgeState`, extension skeleton with pinned ID, native-messaging manifests + `gorca webbridge install/uninstall/status`, fake bridge in testkit, protocol versioning, rate limits | W-0 (Go) | Fake bridge tests: deadlines, disconnect, queue bounds; no page injection yet |
-| **W-2b Dispatch MVP + WIT 0.12** | Resolve→handle, recipes primary/context-menu/double-click/toggle/select/expand, verification, ladder insertion, `activate` step in WIT 0.12/manifest 4, config schema 13 `[webbridge]`, per-origin optional permission UX, Telegram manifest migration to `activate`, exact-point hook reserved off | W-2a | Mention/sender/menu/selection/checkbox fixture matrix 100%; privacy/refusal gates; flag-off identical |
+| **W-2b Dispatch MVP** | Resolve→handle, recipes primary/context-menu/double-click/toggle/select/expand, verification, ladder insertion, bridge rung for `activate` (WIT 0.12 already landed in W-1b) and `web-events` grant, config schema 14 `[webbridge]`, per-origin optional permission UX, Telegram manifest migration to `activate`, exact-point hook reserved off | W-1b, W-2a | Mention/sender/menu/selection/checkbox fixture matrix 100%; privacy/refusal gates; flag-off identical |
 | **W-2c Closure** | Canary/fuzz/malformed-frame hardening, audit/explain fields, `gorca doctor webbridge`, docs/user guide, packaging/signing steps, reviewer round | W-2b | Reviewer pass; all §6 gates recorded incl. failing runs |
 | **W-3 Exact-point trusted pointer** | Bridge rect + `elementFromPoint`, AT-SPI document-root mapping with tolerance check, helper click (`if_covered: Refuse`), `isTrusted` page test; only after W-3 measurement gate | W-2b, W-0 measurement | Mapping accuracy gate; first-party only; exact-point enabled per setting/preview |
 | **W-4 Learned recipes** | Arm/record/replay from real gesture, `learn-action` explicit command (no default binding), per-site opt-in storage `0600`, clear command, privacy canaries | W-2b; owner Q-4 | Learned recipe success on key-only/hover controls; zero bytes on excluded contexts |
@@ -628,7 +638,49 @@ a split; they fix Telegram and generic web apps today with existing permissions.
   `web.events` status command with no default binding? (Recommended yes; no new announcements.)
 - **Q-7 (Chromium distribution).** Web Store vs enterprise policy vs documented manual
   developer-mode sideload for the Chromium extension; who holds signing keys (ADR-0020)?
-- **Q-8 (scope of WIT 0.12).** WIT 0.12 carries only `activate`+`web-events`, or other pending
-  plugin-surface items? (Recommended: only this, one breaking bump at a time.)
+- **Q-8 (scope of WIT 0.12).** WIT 0.12 carries `activate` + `show-as.checkbox` (both needed
+  for W-1b) and nothing else; `web-events` is a manifest grant added at W-2b. (Recommended: one
+  breaking bump, no unrelated plugin-surface items.)
 - **Q-9 (hover).** Should hover-only controls be a later `activate(hover)` intent routed through
   the bridge, or remain the existing pointer `hover` step? (Recommended: later; not in r1.)
+
+## 10. Amendment r2 (Proposed 2026-12-25): virtual checkable controls and WIT 0.12 timing
+
+Where this section and earlier text differ, this section wins. Details and exact changes:
+`docs/reports/2026-12-25-architect-virtual-checkbox.md`; model/declaration in ADR-0029 r2 and
+ADR-0028 r5.
+
+- **Owner challenge accepted, with the boundary that made "no fake checkbox" right.** A
+  first-party virtual checkable control is allowed when it is a **model-only synthetic leaf**
+  backed by a real observed host's real action and real published `Check`/`Select` state. It is
+  not a fake control: no invented state, no local toggle, no DOM element, never sent to a
+  connector or the bridge, and withheld/dissolved when state is absent, conflicting, secret,
+  or a native checkable exists. "No fake checkbox" continues to forbid unbacked checkboxes.
+- **Model and declaration.** ADR-0029 r2 adds `SynthKind::Checkable { host, action }` (third
+  kind, role Checkbox, same 256-node budget); ADR-0028 r5 adds `show-as.checkbox` (WIT 0.12;
+  manifest 4 `show = "checkbox"`), T2-first-party only, `Toggle`/`Select` non-destructive only,
+  ≤1 per host, stable label + bounded host-name context. T3 degrades to `Attached`.
+- **Activation and verification.** A checkable action carries the same plan/executor; expected
+  host state is read at run start (Off→On, On→Off, Mixed→On) and the run succeeds only after
+  the host's published state equals it within 300 ms. Timeout is `Failed(Unverified)` ("No
+  effect"), no retry, no optimistic flip. Preferred plan is one `activate { target = host,
+  intent = toggle|select, verify = state }` step; existing `invoke`/`pointer` plans work in
+  W-1b and are verified by the core. The bridge rung (L1/L2) is added in W-2b without changing
+  the plugin.
+- **WIT 0.12 timing.** WIT 0.12 carries both `activate` and `show-as.checkbox` and lands with
+  **W-1b** (engine action + pointer rungs + virtual checkable + Telegram selection checkbox);
+  W-2b adds the bridge rung, `web-events` grant (manifest 4) and bridge dispatch under the same
+  WIT. Config schema 14 (next free after 0.10.0's schema 13) `[webbridge]` remains W-2b. W-0/W-1 remain as written; W-1b is inserted
+  after W-1 and before W-2a (it is independent of W-0's bridge Go/No-go; only its private
+  session tests use the existing private harness).
+- **Selection facts unchanged.** Telegram's `Select::On/Off` facts remain the truth; the
+  synthetic Checkbox mirrors them and the host row keeps its `Select`/select action. Selection
+  toolbar, count and batch actions stay the real page controls/buttons with existing
+  invocations; no synthetic toolbar or batch menu is invented. W-1b updates
+  `plugins/telegram-web/src/lib.rs` `offer_selection_action` to the stable-label `show =
+  checkbox` offer and the guest SDK/WIT generated types.
+- **Tests/metrics additions:** SN-I7..SN-I9 truth table and dissolve tests; verified toggle
+  success/timeout/no-retry/no-optimistic-state; native-checkable suppression; name composition;
+  private-session selection checkbox matrix (toggle flips real Select and toolbar count;
+  no-op handler → "No effect"; secret/private → absent/no bridge call; exit mode dissolves);
+  regression that virtual buttons/containers and existing transcripts are unchanged.

@@ -271,8 +271,10 @@ Additionally W-0 must answer:
 - **Virtual buttons**: presentation leaf (ADR-0029) → same plan; host/real node target only;
   never a synthetic node to bridge. Buttons remain visible under `report.virtual_buttons`.
 - **Synthetic containers**: no actions, never targets; unchanged.
-- **Selection/checkbox model**: real state through facts (`Select`), never fake checkboxes;
-  custom row toggles verified via mirror state.
+- **Selection/checkbox model**: real state through facts (`Select`); no unbacked fake checkbox;
+  a first-party virtual checkable leaf backed by the real host action/state is allowed by the
+  later 2026-12-25 ruling (`2026-12-25-architect-virtual-checkbox.md`, ADR-0029 r2 / ADR-0028
+  r5 / ADR-0040 r2); custom row toggles verified via mirror state.
 - **Chooser/commands**: `actions.perform`/`ChooserEffect::RunCommand` use the same executor
   and grants; no default bindings; no new mode.
 - **Graph/content/experience**: no content facts or experience events from activation; learned
@@ -285,7 +287,7 @@ Additionally W-0 must answer:
 | **W-0** | Recipe ground truth, descriptor feasibility, mention extents re-probe, coordinate mapping probe; fixtures | `tests/web/events/**`, `tests/web/telegram/**`, reports; web-a11y-engineer, test-engineer, perf-engineer | — | Report with tables; Go/No-go W-2/W-3; no production behavior change |
 | **W-1** | Activation unification (engine-only ladder + L3); `Invoke` ActionClass wiring/G-4; Telegram R&D 4.1 fixes; synthetic button order; regression tests | `crates/gorca-doc-source-api/**`, `gorca-doc-source-atspi/**`, `gorca-connector-atspi/**`, `gorca-core/src/vact.rs`, `plugin_port.rs`, `plugins/telegram-web/**`, tests; rust-engineer, wasm-engineer, test-engineer | — | Telegram menu/quote/selection/toolbar/profile private-session pass; mentions explicitly listed unavailable offline |
 | **W-2a** | `gorca-webbridge` binary, daemon socket actor + BridgeState, extension skeleton + pinned IDs, native manifest install/uninstall/status, fake bridge, protocol | new `crates/gorca-webbridge/**`? (or `gorca-daemon` module + `crates/gorca-web-bridge` host), `contrib/webbridge/**`, config keys; rust-engineer, web-a11y-engineer, test-engineer | W-0 Go | Fake-bridge deadline/disconnect/queue tests; no page injection yet |
-| **W-2b** | Resolve/dispatch MVP, recipes, verification, ladder insertion, WIT 0.12 `activate`+grant, manifest 4, schema 13 `[webbridge]`, optional host permission UX, Telegram migration | extension + host + source + WIT + plugin; web-a11y-engineer, wasm-engineer, rust-engineer, test-engineer | W-2a | Telegram mention/sender/menu/selection/checkbox matrix; refusal/privacy gates; flag-off identical |
+| **W-2b** | Resolve/dispatch MVP, recipes, verification, ladder insertion, WIT 0.12 `activate`+grant, manifest 4, schema 14 `[webbridge]`, optional host permission UX, Telegram migration | extension + host + source + WIT + plugin; web-a11y-engineer, wasm-engineer, rust-engineer, test-engineer | W-2a | Telegram mention/sender/menu/selection/checkbox matrix; refusal/privacy gates; flag-off identical |
 | **W-2c** | Hardening, canaries, fuzz, audit/explain, doctor, docs, signing/package | tests, docs, packaging; test-engineer, perf-engineer, reviewer, tech-writer | W-2b | Reviewer pass; metrics §6 ADR recorded incl. failures |
 | **W-3** | Exact-point trusted pointer: rect/point verification, document-root mapping, helper click, `isTrusted` test | connector locate/sink + extension rect + settings; linux-platform-engineer, web-a11y-engineer, test-engineer | W-2b + W-0 mapping | Mapping accuracy gate across scaling/zoom; gate off by default until pass |
 | **W-4** | Learned recipes: arm/record/replay, command, storage, clear, canaries | core command + bridge actor + extension recorder + source storage; rust-engineer, web-a11y-engineer, test-engineer | W-2b, owner Q-4 | Key-only/hover recipe success; zero excluded-context bytes |

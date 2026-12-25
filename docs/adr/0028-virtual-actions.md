@@ -1,6 +1,7 @@
 # ADR-0028: Virtual actions on the fused semantic model
 
-Status: **Accepted** (r4, 2026-10-27, §9: `hover` step, plans without a step or time cap under abort rules
+Status: **Accepted** (r4, 2026-10-27, §9; **r5 amendment 2026-12-25**, §10: `show = checkbox`
+virtual checkable control, T2 only). (r4: `hover` step, plans without a step or time cap under abort rules
 PA-1..PA-5, `keys` rules KS-1..KS-9 and the helper keyboard backend, third-party `keys`/`hover`; owner answers ADR-0032
 QW-9..QW-13; rationale in ADR-0032 §4). Implementation status 2026-12-21: implemented in part (WIT 0.11
 `vactions`, manifest v3 `[[selector]]`/`[[vaction]]`, fused side table, actions menu and executor, report fields and
@@ -547,6 +548,11 @@ alternative).
 
 ## 8. Changelog
 
+**r5 (2026-12-25, Proposed; §10)** — `show = checkbox` virtual checkable control (T2 first-party;
+Toggle/Select non-destructive only; synthetic Checkable leaf per ADR-0029 r2; state read-only from
+host `Check`/`Select`; verified toggle; `report.virtual_buttons` gate; WIT 0.12 `show-as.checkbox`,
+manifest v4). See `docs/reports/2026-12-25-architect-virtual-checkbox.md`.
+
 **r4 (2026-10-27, Accepted; §9)** — `hover` step; no step-count or plan-time cap (owner QW-13), abort rules PA-1..PA-5
 instead (per-step deadline, any user key, focus or cursor leaving the scope or navigation, failed checks; PA-5 call-size
 check only); `keys` rules KS-1..KS-9 and the helper v3 keyboard backend (QW-11); third-party `keys` and `hover`
@@ -593,3 +599,45 @@ Where this section and §2 differ, this section wins.
 - **Metrics.** VM-6 unchanged; new **VM-7**: every abort cause of PA-1..PA-4 in every `RunState` stops the run with
   no further step emitted (unit table plus the VA-2 fixture); **VM-8**: a plan of 65 steps is a counted malformed
   effect, a 64-step plan of local steps runs to the end.
+
+## 10. Amendment r5 (Proposed 2026-12-25): `show = checkbox`, virtual checkable control
+
+Where this section and §2 differ, this section wins. ADR-0029 r2 (§8) defines the synthetic
+`Checkable` leaf this presentation builds; the report is
+`docs/reports/2026-12-25-architect-virtual-checkbox.md`.
+
+- **New presentation value.** `show-as` gains `checkbox` (WIT `gorca:ext@0.12.0`, together with
+  ADR-0040's `activate` step; manifest version 4 accepts `show = "checkbox"`). Model
+  `ShowAs::Checkbox`. Third-party offers degrade to `Attached` (no synthetic node), exactly like
+  `button`; T3 never gets one.
+- **Admission.** `show = checkbox` is valid only for a first-party action with `kind = Toggle`
+  (code 6) or `Select` (code 11) and a non-destructive kind; any other kind is a malformed offer
+  (manifest row dropped, guest offer malformed). At most one such action per host; it may sit
+  beside one `show = button` action and attached actions on the same host. The action label is
+  state-independent (e.g. "Select message"/«Выделить сообщение»), not "Select"/"Unselect"; the
+  checked value is state, spoken by `compose` from the synthetic node's `sem.check`.
+- **What is built.** A single synthetic leaf after the host, role `SemRole::Checkbox`, name =
+  action label plus a bounded (80-char) host-name context, checked read-only from the host's
+  published `Check`/`Select` state, withheld/dissolved when state is absent, conflicting,
+  secret or a native checkable is present (ADR-0029 r2 SN-I7..SN-I9). Never sent to a connector
+  or bridge; never creates DOM; no fake state.
+- **Activation.** Enter on the virtual checkable, the host's primary virtual action, the actions
+  menu, `vactions.primary` or `actions.perform` run the action's plan under the existing
+  executor, tier, security, audit and PA-1..PA-5 rules. A run started from a checkable action
+  computes the expected host state at run start (Off→On, On→Off, Mixed→On; unavailable =
+  `Changed`) and waits up to 300 ms after the last step for the host's published state to equal
+  it. Verified → `Done`; timeout → `Failed(Unverified)` spoken once as "No effect" (catalog
+  `vactions.msg` en/ru; failure text, not a report field); no retry and no optimistic flip.
+  Preferred plan: one ADR-0040 `activate { target = host, intent = toggle|select, verify =
+  state }` step; existing `invoke`/`pointer` plans stay valid in the interim (W-1b) and are
+  verified by the core. No new grant; `offer-actions` plus the steps' existing grants
+  (`act`/`pointer`; `web-events` for bridge dispatch at W-2).
+- **Presentation and gates.** Spoken as an ordinary checkbox ("checkbox, checked/not checked";
+  Russian catalog forms); included in browse, object navigation, elements list and quick nav
+  (forms/checkbox) through the ordinary index path, no special case. `report.virtual_buttons`
+  governs its stop visibility (off hides the stop; the action stays in the actions menu and the
+  host's `Select` state stays). No new announcement kind and no new `report.*` key.
+- **WIT/manifest slices.** WIT 0.12 and manifest 4 carry both `show-as.checkbox` and ADR-0040's
+  `activate`; the checkbox admission/model/writer/executor and `activate` with the engine/pointer
+  ladder can land in W-1b; the bridge rung and `web-events` grant land in W-2b under the same
+  WIT without changing plugin manifests' `show = checkbox`.

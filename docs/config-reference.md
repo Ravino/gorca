@@ -2,7 +2,7 @@
 
 The file is `$XDG_CONFIG_HOME/gorca/gorca.toml` (default `~/.config/gorca/gorca.toml`), or the
 path given by `--config=PATH` or `GORCA_CONFIG`. It is reloaded when it changes, except
-`[speech] backend`, `[plugins]`, `[vactions]`, `[sources]` and `[experimental]`, which need a
+`[speech] backend`, `[plugins]`, `[vactions]`, `[sources]`, `[webbridge]` and `[experimental]`, which need a
 restart.
 
 The implemented preview layers (`[experimental]`), the plugin runtime, virtual actions and
@@ -133,7 +133,7 @@ bound in all four presets. The quick-access commands are bound in all four prese
 `browse.experience_map`, `gorca+alt+g` `browse.gist`, `gorca+alt+n` `notifications.list`,
 `gorca+alt+h` `input.command_list`, `gorca+alt+o` `onboarding.start`, `gorca+alt+x`
 `experience.reset`, `gorca+alt+shift+m` `map.open` and `gorca+alt+shift+s` `map.source`;
-`gorca+alt+m` opens `browse.map` in browse and review only (its allowed contexts).
+`gorca+alt+m` opens `browse.map` in focus, browse and review (its allowed contexts).
 
 Toggle commands: `report.chooser_status_toggle`, `report.chooser_timeout_toggle`,
 `report.find_wrap_toggle`, `report.find_count_toggle`, `report.review_follows_toggle`,
@@ -168,6 +168,25 @@ default (for example `actions_hint = "off"` under `verbosity.level = "verbose"`)
 menu, Enter primary and hints are inactive while it is `false` (the kill-switch). `[vactions] pointer` (default `true`,
 only meaningful while enabled) allows pointer and hover steps when the helper pointer capability
 is available; every run is still logged.
+
+## Web Bridge
+
+`[webbridge]` (schema 14) is read once at startup and is a preview flag, default off; safe mode
+and shadow mode force it off.
+
+| Key | Default | Allowed values | Meaning |
+|---|---|---|---|
+| `enabled` | `false` | `true`, `false` | Allow the first-party Web Bridge daemon actor and native host socket to dispatch fixed in-page activation recipes. The browser's per-origin permission is the second consent key; with the flag off no socket is created and activation behaves as without the bridge. Requires restart. |
+
+The native-messaging manifests are installed only by an explicit
+`gorca webbridge install --browser firefox,chromium` and removed by `uninstall`; package
+post-install never touches browser profiles. `gorca webbridge status` prints the manifests as
+JSON. Bridge dispatch additionally requires the plugin `web-events` grant (first-party T2 only,
+manifest version 4) on the action that offers an `activate` step or effect; without it the
+bridge rung is never entered. The bridge actor accepts up to eight concurrent extension
+connections (Firefox and Chromium coexist) and routes each request to a matching ready
+connection; the shipped extension manifests currently allow only the `https://web.telegram.org/*`
+origin.
 
 ## Speech in another language
 
@@ -560,9 +579,11 @@ feature is simply ineffective. Safe mode forces every effective value of all ele
 while the configuration file stays unchanged and editable, and logs one info line for the
 representation group and one for the experience group; no preview/experience worker, cache, key
 or file starts. Each schema bump is a stamp-only migration that preserves comments, unknown keys
-and explicit values: schema 11 files migrate to schema 12 and schema 12 files migrate to schema
-13 (`schema = 13`; absent keys take the new defaults, explicit `false` values are preserved;
-fixtures `crates/gorca-config/tests/fixtures/schema11.toml` and `schema12.toml`).
+and explicit values: schema 11 files migrate to schema 12, schema 12 files migrate to schema 13 and schema 13 files
+migrate to schema 14 (`schema = 14`; absent keys take the new defaults, explicit `false` values
+are preserved; fixtures `crates/gorca-config/tests/fixtures/schema11.toml` and `schema12.toml`,
+with an inline schema 13→14 test; the 13→14 migration only stamps `schema = 14`,
+`[webbridge] enabled = false` comes from the new default unless explicitly set).
 
 With `representation = true` the commands `info.coverage`, `browse.coverage_list` and
 `browse.coverage_alternative` unlock; a second press of `info.coverage` adds role-class counts and
@@ -575,8 +596,7 @@ related index (grouped by structural sections or deterministic Louvain communiti
 counts ("content views: N text, N structure, N layout, N code") and upgrades `browse.related` to
 Related v2; with `semantic_alternative = true` as well, `browse.coverage_alternative` answers an
 `Uncovered` node with a separately scored content or nearby covered target. The four presets
-bind these commands in focus, browse and review (`gorca+alt+c/l/a/r/s/e/g`, plus
-`gorca+alt+m` for `browse.map` in browse and review); override or unbind them in `[keymap.*]` or
+bind these commands in focus, browse and review (`gorca+alt+c/l/a/r/m/s/e/g`); override or unbind them in `[keymap.*]` or
 with `gorca ctl commands bind`. With the switch set to `false` the commands answer "preview
 disabled" and no worker, cache, channel or key grab exists. Preview commands are explicit command
 outputs through the existing presentation pipeline, and the preview never turns speech or braille
@@ -957,7 +977,7 @@ table and measured numbers: [`docs/design/cpu-kernels.md`](design/cpu-kernels.md
 - Schema 13 turns the implemented preview layers, plugins, virtual actions and synthetic
   structures on by default; every one keeps a `false` kill-switch and safe mode forces the
   preview layers off.
-- The defaults block below is byte-equal to `gorca config print-default` for schema 13. Its
+- The defaults block below is byte-equal to `gorca config print-default` for schema 14. Its
   per-key comments are generated from the settings catalog.
 
 ## Default configuration
@@ -965,7 +985,7 @@ table and measured numbers: [`docs/design/cpu-kernels.md`](design/cpu-kernels.md
 ```toml
 # gorca settings: every key at its default. Delete what you do not change.
 # Keymap overrides go in [keymap.<context>] tables (see docs/config-reference.md).
-schema = 13
+schema = 14
 
 [keyboard]
 # Key bindings preset. (one of "nvda" or "orca")
@@ -1240,6 +1260,10 @@ accesskit = false
 accesskit_socket = ""
 # Preferred source when both connectors report the same verified application: atspi or accesskit. Requires restart. (one of "atspi" or "accesskit")
 prefer = "atspi"
+
+[webbridge]
+# Allow the first-party Web Bridge to dispatch fixed in-page recipes for activation requests (the browser's per-origin permission is the second consent key). Off by default; requires restart and is forced off in safe mode. (true or false)
+enabled = false
 
 [experimental]
 # Master switch for the presentation field, coverage summary, coverage chooser and nearest covered alternative. On by default; set false to turn the preview features off; requires restart; safe mode forces it off. (true or false)

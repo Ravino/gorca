@@ -8,14 +8,23 @@ gorca (Gorca Orchestrates Real-time Concurrent Accessibility) is a screen reader
 meant to be a fast, stable replacement for Orca: it runs on an async event loop with explicit state
 machines and is designed to stay responsive when the desktop or an application misbehaves.
 
-**Status: 0.10.1 early alpha fix-forward patch (test-only) over the 0.10.0 quick-win batch
-"works out of the box everywhere".** Phase 2
+**Status: 0.11.0 early alpha (released 2026-12-25).** It adds the opt-in W-2 Web Bridge wired
+through the source-neutral `Activate` ladder (first-party `gorca-web` extension, static-musl
+`gorca-webbridge` native host and daemon bridge actor, required first-party T2 `web-events` grant,
+up to eight concurrent bridge connections, explicit `gorca webbridge install|uninstall|status`
+manifests), schema 14 `[webbridge] enabled = false`, WIT 0.12 / manifest 4 with the virtual
+checkable control (`show = checkbox`; Telegram Web selection checkbox mirroring the row's real
+`Select` state and verifying activation within 300 ms), terminal/desktop representation fixes,
+`browse.map` bound in focus, and the optional `gorca-webbridge` Debian package. The reviewer
+re-check accepted the work (all four must-fix findings fixed, no blocker); the W-2a prototype
+emulator E2E was rerun green in the private sandbox on the final tree (protocol 21/21; no
+daemon-to-Rust-bridge E2E yet), and `gorca doctor webbridge` and Q-7 signing remain follow-ups. Phase 2
 closed on 2026-12-19, and the version ladder (0.1 alpha to 1.0) is the working plan (see
-[Status](#status)). The latest public release, [`v0.10.1`], is a test-only fix-forward over the
-immutable [`v0.10.0`] feature release: it fixes the X-6 privacy-epoch unit-test timing assertion
-that failed the `v0.10.0` tag and main core CI shards and re-verifies the secret-only `whereami`
-golden in English and Russian, with no runtime, schema, default, CLI, package or asset changes.
-0.10.0 ships schema 13: implemented preview
+[Status](#status)). The previous [`v0.10.1`] was a test-only fix-forward over the immutable
+[`v0.10.0`] quick-win batch "works out of the box everywhere": it fixed the X-6 privacy-epoch
+unit-test timing assertion that failed the `v0.10.0` tag and main core CI shards and re-verified
+the secret-only `whereami` golden in English and Russian, with no runtime, schema, default, CLI,
+package or asset changes. 0.10.0 ships schema 13: implemented preview
 layers, plugins, virtual actions and synthetic structures are on by default with per-key `false`
 kill-switches and safe mode forcing experimental flags off (`learned_weights` stays off because no
 qualified weights pack is bundled), and the four presets bind quick-access chords. 0.10.0 adds
@@ -30,11 +39,13 @@ patch over the immutable [`v0.9.2`], [`v0.9.1`] and [`v0.9.0`] releases; 0.9.0 a
 preview surfaces (schema 12), reversible GNOME screen-reader switch takeover, read-only Orca
 settings import, first-run onboarding/tutorial/help/doctor, Debian packaging and apt staging, and
 the study protocol. The portable static Linux x86_64 release bundle carries the daemon, the
-host-glibc braille helper sidecar, extensions, first-party plugin packages (Telegram Web and the
-system scopes data package), cue sounds, the settings app, the Shell helper and the installer,
-plus the five Debian packages, source package and unsigned apt staging (signed apt repository
-pending the owner key ceremony), on
-[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.10.1). No qualified weights pack
+host-glibc braille helper sidecar, the Web Bridge host and extension assets, extensions,
+first-party plugin packages (Telegram Web and the system scopes data package), cue sounds, the
+settings app, the Shell helper and the installer, plus the six Debian packages (`gorca`,
+`gorca-braille-helper`, `gorca-webbridge`, `gorca-settings`, `gorca-doc`,
+`gorca-archive-keyring`), source package and unsigned apt staging (signed apt repository pending
+the owner key ceremony), on
+[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.11.0). No qualified weights pack
 is bundled; the v2 candidate has identity attention `W`/zero `a` and stays local-only. RC evidence
 for 0.9.0 is PARTIAL (13 PASS / 5 PARTIAL / 0 FAIL); 0.9d4 (72 h soak and security/licence audit)
 is backlog, piuparts is unrun, GNOME Shell 49 is unverified, and `LICENSE-EXCEPTION` remains a
@@ -44,6 +55,7 @@ not a goal. Braille output over BrlAPI/liblouis is implemented (ADR-0009); it is
 needs the helper sidecar plus optional runtime libraries, and is validated on a virtual display so
 far.
 
+[`v0.11.0`]: https://github.com/Ravino/gorca/releases/tag/v0.11.0
 [`v0.10.1`]: https://github.com/Ravino/gorca/releases/tag/v0.10.1
 [`v0.10.0`]: https://github.com/Ravino/gorca/releases/tag/v0.10.0
 [`v0.9.3`]: https://github.com/Ravino/gorca/releases/tag/v0.9.3
@@ -143,6 +155,21 @@ the first closed alpha; the milestone ledger is in `docs/plan/phase-3.md` §1.1.
   full e2e corpus not rerun, live clipboard cap owner-side).
 - Web semantics: icon-only buttons are reachable in browse mode, mixed (half-checked) checkboxes
   are spoken, and Firefox focus names and flat review follow the browser's accessible name.
+- **Web Bridge (W-2 preview, opt-in):** an optional first-party bridge activates controls that
+  AT-SPI cannot reach in Firefox/Chromium (href-less `@mention` links, delegated `document`
+  click handlers, context menus, selection rows, custom checkboxes) by dispatching a fixed,
+  audited event recipe through the `gorca-web` WebExtension and native host. All activation
+  surfaces route through source-neutral `Activate` (engine action → bridge → pointer fallback).
+  Two-key consent plus the plugin grant: a browser per-origin (site URL) host permission granted
+  from the toolbar (shipped manifests currently allow only `https://web.telegram.org/*`), schema
+  14 `[webbridge] enabled = true` (default `false`, restart-scoped, forced off in safe/shadow
+  mode), and the first-party T2 `web-events` grant on the action (manifest 4). Manifests are
+  written only by an explicit `gorca webbridge install --browser firefox,chromium` (`gorca
+  webbridge status` prints a JSON report; `uninstall` removes them); no package post-install
+  touches browser profiles. The host and extension assets ship in the
+  optional `gorca-webbridge` Debian package or the portable bundle under
+  `libexec/gorca/gorca-webbridge` and `share/gorca/webbridge/{firefox,chromium}`. See
+  [`docs/user-guide/webbridge.md`](docs/user-guide/webbridge.md).
 - One semantic model and one presentation pipeline (ADR-0022). Every source of facts (AT-SPI
   state, web attributes, computed facts) is fused into a single typed model, and every surface
   reads only that model and speaks through one presentation record (`PresIr`, version 1):
@@ -167,8 +194,9 @@ the first closed alpha; the milestone ledger is in `docs/plan/phase-3.md` §1.1.
 - Extensions: a WebAssembly extension host (wasmtime). The GNOME Shell and terminal policies ship
   as extensions. The extension interface is `gorca:ext` 0.5.0 (pre-1.0 clean bump adding the
   `chooser` export for extension lists such as notification history; 0.4.0 is superseded); plugins
-  use `gorca:ext` 0.11.0 (`wit/gorca-ext-0.11/`, warm hook, virtual actions, input policy and
-  synthetic structure). Unifying both on one ABI is still planned. An installed extension component
+  use `gorca:ext` 0.12.0 (`wit/gorca-ext-0.12/`, adding the `activate` step and
+  `show-as.checkbox`, manifest version 4; 0.11.0 is superseded).
+  Unifying both on one ABI is still planned. An installed extension component
   built for 0.4.0 (for example `ext-vte`) is refused until `cargo xtask build-ext` rebuilds it for
   0.5.0.
 - Plugins (on by default from schema 13): a WebAssembly Component Model plugin runtime
@@ -200,10 +228,15 @@ the first closed alpha; the milestone ledger is in `docs/plan/phase-3.md` §1.1.
   plugin's message catalogue (English and Russian). The message menu is a non-primary virtual
   button after the message content (0.5.0); replies/quotes are blockquotes with a jump action,
   selection mode exposes a select action on rows and the selection count as a status (0.5.1),
-  the selection toolbar/menus are named, the chat profile has an action and region, unnamed
-  transcribe buttons are labelled, and virtual actions re-resolve when descendants of their host
-  change. href-less anchors (`@mentions`, sender titles) remain unfixed in 0.5.1 (no action or
-  extents from Gecko; no connector DOM-click capability). The plugin was fixed several times after live
+  and in 0.11.0 selection mode offers a virtual **Select message**
+  checkbox (`show = checkbox`, stable label plus bounded message-name context) that mirrors the
+  row's real `Select` state and is verified after activation (no fake state; absent outside
+  selection mode or when a native checkable exists), the selection toolbar/menus are named, the
+  chat profile has an action and region, unnamed transcribe buttons are labelled, and virtual
+  actions re-resolve when descendants of their host change. href-less anchors (`@mentions`,
+  sender titles) remain unfixed in 0.5.1 (no action or extents from Gecko; no connector
+  DOM-click capability); the 0.11.0 Web Bridge adds an opt-in activation path where
+  installed and granted. The plugin was fixed several times after live
   use, is validated mostly in private-session tests, and may still miss pages or break when
   Telegram changes its markup (`docs/reports/telegram-web-live-diagnosis.md`); the 0.5.0/0.5.1 live
   checks are still owner-side pending. To use it, set
@@ -371,7 +404,9 @@ Planned, not done:
   `actions.perform` R-lane entry are still open.
 - Synthetic nodes (ADR-0029, proposed; implementation landed in part): a plugin can declare
   virtual containers and virtual buttons (`[[vgroup]]` in manifest v3 or the WIT 0.11 `structure`
-  interface), such as a "Chat header" that groups the avatar, title and status. The WebDoc-first
+  interface), such as a "Chat header" that groups the avatar, title and status; 0.11.0 adds
+  the third kind, a read-only virtual checkable control (`show = checkbox`,
+  manifest 4 / WIT 0.12, ADR-0029 r2). The WebDoc-first
   implementation is in the model, bridge and translator, gated by `[plugins] synthetic` and
   `report.synthetic_structure` (both on by default from schema 13; either set to `false` is the
   kill-switch; the report toggle applies live); the
@@ -504,13 +539,15 @@ target/release/gorca --help
   unit, `contrib/systemd/gorca-fallback.service`, starts Orca without `--replace` only after a
   crash loop (start limit hit). The units are not enabled at login; `gorca-toggle` toggles
   `gorca.service` with Super+Alt+G.
-- **Install (0.10.1):** download `gorca-0.10.1-linux-x86_64.tar.gz` and its `.sha256` from
-  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.10.1), verify the checksum,
+- **Install (0.11.0):** download `gorca-0.11.0-linux-x86_64.tar.gz` and its `.sha256` from
+  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.11.0), verify the checksum,
   extract the tarball and run `./install.sh --system` (preview with `--dry-run`, check with
   `--verify`) from the extracted directory; or build from source with `make release` and run
   `tools/install-dev.sh --system`. The installer puts the binary at `/usr/local/bin/gorca`, the
   host-glibc braille helper at `/usr/local/libexec/gorca/gorca-braille-helper` (unless
-  `--no-braille-helper`), the toggle and fallback scripts, the WASM extensions under
+  `--no-braille-helper`), the Web Bridge host at `/usr/local/libexec/gorca/gorca-webbridge` and
+  extension assets at `/usr/local/share/gorca/webbridge` (unless `--no-webbridge`; load the
+  extension explicitly and run `gorca webbridge install`), the toggle and fallback scripts, the WASM extensions under
   `/usr/local/lib/gorca/extensions`, the pinned first-party plugin packages under
   `/usr/lib/gorca/addons` (unless `--no-plugins`), the `gorca-settings` app with its desktop
   entry and icon under `/usr/local`, the cue sounds under `/usr/share/gorca/sounds/default`, the

@@ -32,6 +32,7 @@ detached ASCII-armored signature. Stale signatures are removed whenever `Release
 
 | Tag | Debian version | Component |
 |---|---|---|
+| `v0.11.0` | `0.11.0-1` | `main` (W-2 Web Bridge / virtual checkable release; six binary packages; earlier assets unchanged) |
 | `v0.10.1` | `0.10.1-1` | `main` (test-only fix-forward patch; 0.10.0 and 0.9.3–0.9.0 assets unchanged) |
 | `v0.10.0` | `0.10.0-1` | `main` (schema 13 quick-win feature release; 0.9.3–0.9.0 assets unchanged) |
 | `v0.9.3` | `0.9.3-1` | `main` (fix-forward patch; 0.9.2/0.9.1/0.9.0 assets unchanged) |
@@ -66,7 +67,10 @@ tools/release/build-apt-repo.sh ... --tar dist/gorca-apt-0.9.0~alpha.1.tar.gz
 
 The script copies `gorca*.deb`, `gorca*.dsc`, `gorca*.orig.tar.*`, `gorca*.debian.tar.*` into
 `pool/main/g/gorca/`, stores each `.buildinfo` under `buildinfo/<Version>/`, copies keyring
-files when given, updates `.channel-map`, then calls `tools/release/apt_repo_index.py`.
+files when given, updates `.channel-map`, then calls `tools/release/apt_repo_index.py`. The
+glob picks up the optional `gorca-webbridge` package alongside `gorca`, `gorca-braille-helper`,
+`gorca-settings`, `gorca-doc` and `gorca-archive-keyring`; unsigned staging therefore has five
+`.deb`s (six when the keyring is built). `Packages`/`Sources` need no per-package change.
 `.buildinfo` and keyring files are optional for the unsigned smoke, but a complete staging tree
 needs them from the release artifacts.
 

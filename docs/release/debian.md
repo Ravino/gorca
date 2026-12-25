@@ -9,17 +9,18 @@ root, container or chroot.
 
 ## 1. Packages
 
-`debian/control` builds five binary packages from one source package (`gorca`,
-`0.10.1-1` for the current `v0.10.1` release (`0.10.0-1`, `0.9.3-1`, `0.9.2-1`, `0.9.1-1` and
-`0.9.0-1` remain attached to the immutable `v0.10.0`, `v0.9.3`, `v0.9.2`, `v0.9.1` and `v0.9.0`
-releases); the Debian version is generated from the release tag: `v0.9.0-rc.1` →
-`0.9.0~rc.1-1`, `v0.10.1` → `0.10.1-1`; the §5 tables record the earlier `0.9.0~alpha.1-1`
-slice measurements):
+`debian/control` builds six binary packages from one source package (`gorca`,
+`0.11.0-1` for the current `v0.11.0` release (`0.10.1-1`, `0.10.0-1`, `0.9.3-1`, `0.9.2-1`,
+`0.9.1-1` and `0.9.0-1` remain attached to the immutable `v0.10.1`, `v0.10.0`, `v0.9.3`,
+`v0.9.2`, `v0.9.1` and `v0.9.0` releases); the Debian version is generated from the release
+tag: `v0.9.0-rc.1` → `0.9.0~rc.1-1`, `v0.11.0` → `0.11.0-1`; the §5 tables record the earlier
+`0.9.0~alpha.1-1` slice measurements):
 
 | Package | Architecture | Contents |
 |---|---|---|
 | `gorca` | amd64 | `/usr/bin/gorca` (unpacked static-musl, no UPX, no `NEEDED`, no `PT_INTERP`), `/usr/bin/gorca-toggle`, `/usr/bin/gorca-fallback`, `/usr/libexec/gorca/screen-reader-autostart` and `/etc/xdg/autostart/orca-autostart.desktop` (when the 0.9d2 takeover sources exist), `/usr/lib/gorca/extensions/{ext-gnome-shell,ext-vte}`, `/usr/lib/gorca/addons/<id>/` (first-party packages pinned in `plugins/pins.txt`), `/usr/share/gorca/sounds/default/*.wav`, `/usr/lib/systemd/user/{gorca,gorca-identity,gorca-fallback}.service`, `/usr/lib/udev/rules.d/70-gorca-cpu-dma-latency.rules`, `/usr/share/gnome-shell/extensions/gorca-helper@gorca/`, `/usr/share/man/man1/gorca.1.gz`, `/usr/share/doc/gorca/{copyright,THIRD-PARTY-LICENSES.html,README.md.gz,changelog.gz,changelog.Debian.gz}` |
 | `gorca-braille-helper` | amd64 | `/usr/libexec/gorca/gorca-braille-helper` (host-glibc dynamic ELF, `libc6 (>= 2.39)`, `libgcc-s1`), `/usr/share/doc/gorca-braille-helper/` |
+| `gorca-webbridge` | amd64 | `/usr/libexec/gorca/gorca-webbridge` (static-musl Web Bridge native-messaging host, no `libc6` dependency, not UPX-packed), `/usr/share/gorca/webbridge/{chromium,firefox}/{manifest.json,background.js,content.js}` (gorca-web MV3 assets), `/usr/share/doc/gorca-webbridge/`; no maintainer scripts and no per-user native-messaging manifests; `gorca` Recommends it |
 | `gorca-settings` | all | `/usr/bin/gorca-settings`, `/usr/lib/gorca/settings/` (Python GTK4 app, en/ru catalogs, `org.gorca.Control1.xml`), `/usr/share/applications/org.gorca.Settings.desktop`, icon, `/usr/share/doc/gorca-settings/` |
 | `gorca-doc` | all | `/usr/share/doc/gorca-doc/html/{en,ru}/**` (user guide, generated command reference, quick-reference card), `/usr/share/doc/gorca-doc/copyright` |
 | `gorca-archive-keyring` | all | `/usr/share/keyrings/gorca-archive-keyring.{gpg,asc}` (owner public key, not committed; omitted from unsigned staging when no key is supplied) |
@@ -29,6 +30,15 @@ helper has only `libc6`/`libgcc-s1`; braille runtime libraries (`libbrlapi0.8`, 
 `liblouis-data`, `brltty`) are **Recommends/Suggests only**. The helper path is the sibling
 `../libexec/gorca/gorca-braille-helper` resolution already implemented in
 `crates/gorca-daemon/src/wire.rs`, no daemon code change is needed.
+
+`gorca-webbridge` is a separately packaged optional Web Bridge (ADR-0040 W-2, preview) so the
+static host and browser extension assets can be installed or omitted independently of the
+daemon; `gorca` Recommends it. It has no `libc6` dependency (the host is static musl), only
+`${misc:Depends}`, and `Suggests: firefox-esr | firefox, chromium | google-chrome`. It ships no
+maintainer scripts: no post-install hook writes per-user manifests or touches browser profiles.
+The user explicitly loads/unpacks `/usr/share/gorca/webbridge/{chromium,firefox}` and runs
+`gorca webbridge install --browser firefox,chromium` (default host
+`/usr/libexec/gorca/gorca-webbridge`, `gorca webbridge uninstall` removes the manifests).
 
 Maintainer scripts are minimal: `debian/gorca.postinst` only reloads udev rules from
 `/run/udev` when present and not under `DPKG_ROOT`; it never starts/stops user units, touches
@@ -69,8 +79,9 @@ Useful options: `--once` (smoke only, not the release gate), `--without-keyring`
 staging without `gorca-archive-keyring`), `--prebuilt DIR` (development smoke only: packages a
 `build-bundle.sh --build-only` directory, unpacking UPX if present; this is what the fast
 packaging smoke test uses and never replaces the source build in CI). Outputs in `--out`:
-five `.deb`s, `.buildinfo`, `.changes`, `build1.log`, `build2.log`, `SHA256SUMS` and
-`reproducibility.txt`. The script fails if any two-build hash differs.
+six `.deb`s (five in unsigned `--without-keyring` staging), `.buildinfo`, `.changes`,
+`build1.log`, `build2.log`, `SHA256SUMS` and `reproducibility.txt`. The script fails if any
+two-build hash differs.
 
 Package contents and policy checks (scratch unpack only, no install):
 
@@ -78,9 +89,11 @@ Package contents and policy checks (scratch unpack only, no install):
 tools/release/verify-debs.sh --debs dist/debian
 ```
 
-The verifier checks metadata/dependency policy, static/no-UPX daemon, glibc helper, FHS paths,
-rendered systemd units, extension/addon/sound/man/doc/settings/keyring presence, file modes,
-takeover diversion scripts/non-conffile policy and forbidden private paths. Pass
+The verifier checks metadata/dependency policy, static/no-UPX daemon, glibc helper, Web Bridge
+host (static, no `libc6` dependency, no UPX) and gorca-web extension manifests for both browsers,
+no maintainer scripts or per-user manifest paths in `gorca-webbridge`, FHS paths, rendered
+systemd units, extension/addon/sound/man/doc/settings/keyring presence, file modes, takeover
+diversion scripts/non-conffile policy and forbidden private paths. Pass
 `--expect-keyring` when `gorca-archive-keyring` is required, or `--allow-missing-keyring` for
 unsigned staging; use `--help` for the full list.
 
@@ -106,7 +119,8 @@ logins that a private working tree's docs/tests may still contain.
 ### Fast local smoke without a full Rust build
 
 `--prebuilt` accepts an existing `build-bundle.sh --build-only` output (`gorca`,
-`gorca-braille-helper`, `extensions/`, `plugins/dist/`, optional `plugins/pins.txt`). It is a
+`gorca-braille-helper`, `gorca-webbridge`, `webbridge/`, `extensions/`, `plugins/dist/`,
+optional `plugins/pins.txt`). It is a
 development shortcut only; it still renders units, man page, HTML docs and notices and runs
 the full reproducibility and verification checks. The source-build results are in §5.
 
@@ -142,7 +156,9 @@ is a small Rust follow-up outside this packaging slice.
 ## 4. Lintian and piuparts
 
 Lintian overrides are in `debian/gorca.lintian-overrides` and
-`debian/gorca-braille-helper.lintian-overrides`. Debian's `dh_lintian` installs them into
+`debian/gorca-braille-helper.lintian-overrides` and
+`debian/gorca-webbridge.lintian-overrides` (static/unstripped/unprerequisite tags for the Web
+Bridge host). Debian's `dh_lintian` installs them into
 `/usr/share/lintian/overrides/<pkg>` inside the `.deb`s, and the CI `lintian` job also checks out the
 source tree so source-level overrides are present. Contexts use the required literal brackets:
 
@@ -192,9 +208,11 @@ and uploads its log. Do not claim piuparts clean until that run actually reports
   cleanly. With a pre-existing foreign package diversion and with a `LOCAL` diversion, `preinst`
   exits 1 before unpack, names the owner and target, leaves the diversion database and files
   byte-identical, and `postrm abort-install` leaves them intact. No host file was touched.
-- `dpkg-deb --extract` inspection of all five packages; dependency fields, unit `ExecStart`
-  lines (`/usr/bin/gorca`, `/usr/bin/gorca-fallback`), daemon `--version` (< 10 ms unpacked
-  smoke) and helper ELF properties were checked.
+- `dpkg-deb --extract` inspection of all packages in the set; dependency fields, unit
+  `ExecStart` lines (`/usr/bin/gorca`, `/usr/bin/gorca-fallback`), daemon `--version` (< 10 ms
+  unpacked smoke) and helper ELF properties were checked. The 0.11.0 packaging adds the static
+  `gorca-webbridge` host and gorca-web assets, verified by `verify-debs.sh` and the pre-publish
+  bundle audit (see [`portable.md`](portable.md#web-bridge-host-and-gorca-web-webextension)).
 - The full source build from the final source package is byte-reproducible (table §5);
   `verify-debs.sh` passed; the unsigned and throwaway-test-key signed apt staging trees built
   from the final source package and `.deb`s passed `verify-apt-repo.sh`; unsigned
@@ -282,6 +300,14 @@ Overlap with the other 0.9d slices:
   pages are built from the English guide pages plus `README.ru.md` until the full localized guide
   lands. The man page stays generated from `gorca --help` by `debian/gen-manpage.py` into
   `debian/build/man/gorca.1` (installed as `/usr/share/man/man1/gorca.1.gz`).
+- **0.11.0 status (2026-12-25):** adds the separate `gorca-webbridge` package (static Web
+  Bridge host + gorca-web assets, no maintainer scripts or per-user manifests), bringing the
+  Debian binary set to six packages (five `.deb`s in unsigned staging without the keyring);
+  extends `build-portable.sh`/`build-bundle.sh`/`install-dev.sh`/`verify-debs.sh`/the bundle
+  audit and updates `debian/control`, `.install`, lintian overrides, `debian/clean` and export
+  excludes. Extension signing/distribution and browser origin-grant UX remain follow-ups (not
+  packaging blockers); the existing owner key ceremony/signing/secrets are unchanged. See
+  [`0.11.0-rc-notes.md`](0.11.0-rc-notes.md).
 - **0.10.1 status (2026-12-25):** `v0.10.1` is a test-only fix-forward patch over the immutable
   `v0.10.0` release, with the same Debian packaging and asset families. It fixes the X-6
   privacy-epoch test timing assertion that kept the `v0.10.0` tag/main core CI shards red and

@@ -1,4 +1,4 @@
-# Getting started with gorca (0.10.1)
+# Getting started with gorca (0.11.0)
 
 gorca is an asynchronous screen reader for Linux GNOME. It reads the AT-SPI2 accessibility bus
 (or an AccessKit-tree connector when enabled), speaks through voicego or speech-dispatcher, and
@@ -8,38 +8,47 @@ notes. Installation details (Debian packages and apt repository, or the portable
 [Installing gorca](install.md); every bindable command and CLI subcommand is in
 [gorca command reference](commands.md).
 
-> **Status of the 0.10.1 release.** `v0.10.1` is a test-only fix-forward patch over the immutable
-> `v0.10.0` early-alpha quick-win release (2026-12-25): it fixes the X-6 privacy-epoch unit-test
-> timing assertion that kept the `v0.10.0` tag and main core CI shards red, and re-verifies the
-> secret-only `whereami` golden in English and Russian; it changes no runtime, schema, default,
-> CLI, package or asset behaviour. `v0.10.0` turns the implemented preview layers, plugins,
-> virtual actions and synthetic structures on by default with per-key `false` kill-switches and
-> safe mode forcing experimental flags off (`experimental.learned_weights` stays off because no
-> qualified weights pack is bundled); all four presets bind quick-access chords; representation
-> coverage and its field cache cover native apps, terminal and desktop as well as web documents;
-> all 38 remaining NVDA M7 quick-navigation/info commands plus `gorca.quit` are implemented (356
-> commands, 355 implemented / 1 planned `debug.explain_last` in release builds); Telegram Web
-> fixes ship with pin `7f5de7e5…`; W-1 adds plugin `Check` state, browse list-item selection
-> speech and `ActionClass` priority; ADR-0040 is Proposed. The previous `v0.9.3` was a fix-forward
-> patch over
-> the immutable `v0.9.2`, `v0.9.1` and `v0.9.0` releases; 0.9.0 shipped Debian packages and apt
-> repository build (0.9d1), reversible GNOME switch takeover and read-only Orca import (0.9d2),
-> first-run onboarding and this guide (0.9d3), the 0.9a–0.9c model/map/weights previews and 0.9d0
-> fixes. The interactive tutorial, `gorca tutorial`, `gorca onboarding start|reset|status`,
-> `gorca help [topic]` and `gorca doctor` are part of the 0.9d3 runtime and listed by
-> `gorca --help`. The 0.9d4 72-hour soak and security/licence audit were moved to the backlog by
-> the owner decision of 2026-12-24 and are not part of this release; no soak/audit gate is
-> claimed. The `.deb`s and unsigned apt staging are release assets; the signed apt repository
-> awaits the owner key ceremony, piuparts has not been run, GNOME Shell 49 is unverified, and live
-> takeover remains an owner-only action. Residual limits: source-side `aria-details` target
-> mapping is not wired yet, and "page refreshed" wording can apply to a non-web app with browse
-> enabled.
+> **Status of the 0.11.0 release.** `v0.11.0` (2026-12-25) adds the opt-in W-2 Web Bridge wired
+> through the source-neutral `Activate` ladder (first-party `gorca-web` extension, static-musl
+> `gorca-webbridge` native host and daemon bridge actor, required first-party T2 `web-events`
+> grant, up to eight concurrent bridge connections, explicit mode-0600 `gorca webbridge
+> install|uninstall|status` manifests), schema 14 `[webbridge] enabled = false` (restart-scoped,
+> forced off in safe/shadow mode, stamp-only 13→14 migration), WIT 0.12 / manifest 4 with
+> `activate` and the virtual checkable control (`show = checkbox`, ADR-0028 r5 / ADR-0029 r2 /
+> ADR-0040 r2; Telegram Web selection checkbox mirroring the real `.Message` row state and
+> verifying activation within 300 ms), terminal/desktop representation fixes (`browse.map` in
+> focus, native/desktop/terminal fallback wording, X-7 terminal privacy wording) and the
+> optional `gorca-webbridge` Debian package (six binary packages). The reviewer re-check accepted
+> the work (all four must-fix findings fixed, no blocker). Residuals: the W-2a browser-emulator
+> E2E predates the must-fix round and was not rerun after the final fixes; live browser
+> verification, signed/policy extension distribution and general origin UX are pending; `gorca
+> doctor webbridge` and Q-7 signing remain follow-ups; explicit
+> `children`/`focus-or-window`/`any` verification speaks "No effect" through the shared
+> unverified path although ADR-0040 §2.6 intended report-only timeouts. The previous `v0.10.1`
+> was a test-only fix-forward over the immutable `v0.10.0` quick-win batch (schema 13
+> defaults-on with per-key `false` kill-switches and safe mode forcing experimental flags off;
+> universal representation coverage/cache; all 38 remaining NVDA M7 quick-navigation/info
+> commands; 356 commands, 355 implemented / 1 planned `debug.explain_last` in release builds;
+> Telegram Web fixes with pin `7f5de7e5…`; W-1 plugin `Check` state, browse selection speech and
+> `ActionClass` priority; ADR-0040 Proposed). The `v0.9.3` patch fixed forward over immutable
+> `v0.9.2`, `v0.9.1` and `v0.9.0`; 0.9.0 shipped Debian packages and apt repository build
+> (0.9d1), reversible GNOME switch takeover and read-only Orca import (0.9d2), first-run
+> onboarding and this guide (0.9d3), the 0.9a–0.9c model/map/weights previews and 0.9d0 fixes.
+> The interactive tutorial, `gorca tutorial`, `gorca onboarding start|reset|status`, `gorca help
+> [topic]` and `gorca doctor` are part of the 0.9d3 runtime and listed by `gorca --help`. The
+> 0.9d4 72-hour soak and security/licence audit were moved to the backlog by the owner decision
+> of 2026-12-24 and are not part of this release; no soak/audit gate is claimed. The `.deb`s and
+> unsigned apt staging are release assets; the signed apt repository awaits the owner key
+> ceremony, piuparts has not been run, GNOME Shell 49 is unverified, and live takeover remains
+> an owner-only action. Residual limits: source-side `aria-details` target mapping is not wired
+> yet, "page refreshed" wording can apply to a non-web app with browse enabled, and the Web
+> Bridge is preview/opt-in with the limits described in [Web Bridge](webbridge.md).
 
 ## Install and open gorca
 
 On Debian 13 (trixie) with GNOME 48, the supported path is the signed apt repository once the
-owner publishes it; the 0.10.1 release currently provides the five `.deb` packages and unsigned
-apt staging as release assets, and the repository signing key ceremony is pending:
+owner publishes it; the 0.11.0 release currently provides the six `.deb` packages (including
+`gorca-webbridge`) and unsigned apt staging as release assets, and the repository signing key ceremony is pending:
 
 ```sh
 sudo apt install gorca-archive-keyring   # from the gorca apt repository, or verify the fingerprint
@@ -255,8 +264,8 @@ over a shipped preset and your `[keymap.*]` tables:
   list is in [commands.md](commands.md) and `gorca ctl commands list`.
 - **Binding your own:** edit `[keymap.<context>]` in `gorca.toml` or run, for example,
   `gorca ctl commands bind focus "gorca+alt+shift+n" notifications.list`. The presets bind the
-  quick-access preview commands in focus/browse/review (`gorca+alt+c/l/a/r/s/e/g`, plus
-  `gorca+alt+m` for `browse.map` in browse/review) and `map.open`/`map.source` on
+  quick-access preview commands in focus/browse/review (`gorca+alt+c/l/a/r/m/s/e/g`) and
+  `map.open`/`map.source` on
   `gorca+alt+shift+m`/`s`; Map navigation has defaults in `[keymap.map]` including
   `map.exit` on `q`. Override or unbind them in a context they allow. A user-bound chord is
   grabbed only while the feature's kill-switch is on, and reaches the application while it

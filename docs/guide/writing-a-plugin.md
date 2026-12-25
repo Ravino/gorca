@@ -34,7 +34,7 @@ The SDK is also available on its own:
 gorca plugin sdk --out ./sdk
 ```
 
-It writes the WIT package the binary implements (`wit/gorca-ext-0.11/`), `src/codes.rs` with
+It writes the WIT package the binary implements (`wit/gorca-ext-0.12/`), `src/codes.rs` with
 the registry constants, `manifest.schema.json`, the MIT and Apache licenses and a short
 `SDK.md`. The SDK is MIT OR Apache-2.0; a private plugin carries no GPL obligation from the
 interface.
@@ -88,7 +88,10 @@ class = "ticket-row"
 * **Permissions** are default-deny. Every grant needs a reason key that resolves in
   `i18n/en.msg`; the review shows each grant with its reason. For third-party plugins
   `memory-mib` is capped at 16, `pointer` is never available and `act` needs the user's
-  separate consent. The manifest schema is closed: an unknown key is refused.
+  separate consent. `web-events` (manifest version 4) is first-party T2 only and is required
+  for an `activate` step or `activate` effect, including bridge dispatch. Manifest version 4
+  adds `activate` steps, verification kinds and `show = checkbox`; older v2/v3 manifests still
+  parse. The manifest schema is closed: an unknown key is refused.
 * **Input policies are document-scope only.** `[[input]]`, `[[pass-keys]]` and the
   `input-policy` grant attach key rules to nodes of a `site` plugin's document scope
   (ADR-0032). An `app-module` manifest that declares them still loads, but the declarations are

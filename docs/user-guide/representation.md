@@ -58,7 +58,7 @@ The preview commands are **bound in the shipped presets** in `focus`, `browse` a
 (`gorca+alt+c` `info.coverage`, `gorca+alt+l` `browse.coverage_list`, `gorca+alt+a`
 `browse.coverage_alternative`, `gorca+alt+r` `browse.related`, `gorca+alt+s` `info.suggestions`,
 `gorca+alt+e` `browse.experience_map`, `gorca+alt+g` `browse.gist`; `gorca+alt+m`
-`browse.map` in browse and review). Override or unbind them in `[keymap.<context>]` or with
+`browse.map`). Override or unbind them in `[keymap.<context>]` or with
 `gorca ctl commands bind`; a binding outside a command's allowed contexts is refused. A
 user-bound non-gorca chord is grabbed only while the corresponding kill-switch is on, and while
 it is off the key reaches the application. Invoking a preview command while its flag is off
@@ -95,7 +95,10 @@ The statuses mean:
   unfetched node stays unknown.
 - **Redacted/structural** — redacted and structural container nodes are not counted as content
   gaps and never appear in the chooser; redacted content remains readable and navigable as
-  before.
+  before. When the current node is in a terminal widget (X-7 off) or every content node in the
+  scope is redacted (for example a sensitive application), coverage, related and the content map
+  report that content is excluded for privacy instead of showing zero counts or a generic empty
+  result.
 
 If no output channel is active (speech off/muted and no ready braille display), the summary adds
 "no active output channel" instead of presenting that as a content failure. If the scope was

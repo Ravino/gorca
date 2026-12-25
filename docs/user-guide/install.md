@@ -1,13 +1,18 @@
-# Installing gorca (0.10.1)
+# Installing gorca (0.11.0)
 
-The 0.10.1 patch release (test-only fix-forward over immutable 0.10.0; no runtime changes)
-provides the 0.10.0 feature set (schema 13 defaults-on with kill-switches, universal
-representation coverage/cache, NVDA M7 quick-navigation/info commands, Telegram Web fixes,
-W-1/W-0, ADR-0040 Proposed) and **Debian packages and an apt repository build** on top of
+The 0.11.0 early-alpha feature release (2026-12-25) adds the opt-in W-2 Web Bridge
+(first-party `gorca-web` extension, static-musl `gorca-webbridge` native host and daemon bridge
+actor, `gorca webbridge install|uninstall|status`), schema 14 `[webbridge] enabled = false`, WIT
+0.12 / manifest 4 with the virtual checkable control (`show = checkbox`), terminal/desktop
+representation fixes and `browse.map` in focus, on top of the 0.10.0 feature set (schema 13
+defaults-on with kill-switches, universal representation coverage/cache, NVDA M7
+quick-navigation/info commands, Telegram Web fixes, W-1/W-0, ADR-0040) and the 0.10.1 test-only
+fix-forward patch. It provides **Debian packages and an apt repository build** on top of
 the portable static-musl bundle introduced in 0.9.0. On Debian 13 (trixie) with GNOME 48, install from the gorca apt repository
 once the owner has signed and published it, or install the unsigned `.deb` release assets
 directly; on other x86_64 distributions, use the portable tarball. Both install the daemon,
-the host-glibc braille helper sidecar, the WASM extensions, the pinned first-party plugin
+the host-glibc braille helper sidecar, the Web Bridge host and extension assets, the WASM
+extensions, the pinned first-party plugin
 packages, the settings app, the GNOME Shell helper extension, the systemd user units, the
 `gorca(1)` manual page and the offline `gorca-doc` guide. The Debian package also carries the
 reversible GNOME screen-reader switch takeover files; the portable installer relies on an
@@ -28,8 +33,11 @@ Supervision details, exit codes and the state layout are in
 
 ## Debian packages and apt repository
 
-Five packages are built from one source package (`gorca`, `gorca-braille-helper`,
-`gorca-settings`, `gorca-doc`, `gorca-archive-keyring`). The repository layout, build pipeline and
+Six packages are built from one source package (`gorca`, `gorca-braille-helper`,
+`gorca-webbridge`, `gorca-settings`, `gorca-doc`, `gorca-archive-keyring`). `gorca-webbridge` is
+the optional Web Bridge native host and extension assets (see [Web Bridge](webbridge.md) for the
+explicit `gorca webbridge install` step; `gorca` recommends it and it has no maintainer scripts
+or profile edits). The published 0.10.1 release remains five packages. The repository layout, build pipeline and
 owner signing procedure are in [`docs/release/apt-repo.md`](../release/apt-repo.md) and
 [`docs/release/debian.md`](../release/debian.md). The recommended public repository is the
 GitHub Pages `apt-repo` branch; the owner signs the staging tree offline with the archive key
@@ -38,7 +46,7 @@ before publishing the `apt-repo` branch (no signing key is stored in the reposit
 **Keyring.** Install the owner's public key package from the repository (or download
 `gorca-archive-keyring.asc`/`.gpg` and verify the fingerprint out of band). The key's UID and
 fingerprint are published in the release notes for the tag; the key ceremony is an owner step
-and the 0.10.1 staging is unsigned until the owner signs it. Never use `apt-key` or
+and the 0.11.0 staging is unsigned until the owner signs it. Never use `apt-key` or
 `[trusted=yes]`.
 
 ```sh
@@ -63,8 +71,8 @@ deb [signed-by=/usr/share/keyrings/gorca-archive-keyring.gpg] https://ravino.git
 deb [signed-by=/usr/share/keyrings/gorca-archive-keyring.gpg] https://ravino.github.io/gorca/apt trixie preview
 ```
 
-`main` is for stable tags and carries `0.10.1-1` (`0.10.0-1`, `0.9.3-1`, `0.9.2-1`, `0.9.1-1` and `0.9.0-1` remain on the
-immutable 0.10.0, 0.9.3, 0.9.2, 0.9.1 and 0.9.0 releases); `preview` carries `-rc`/`-beta`/`-alpha` versions. `apt install`
+`main` is for stable tags and carries `0.11.0-1` (`0.10.1-1`, `0.10.0-1`, `0.9.3-1`, `0.9.2-1`, `0.9.1-1` and `0.9.0-1` remain on the
+immutable 0.10.1, 0.10.0, 0.9.3, 0.9.2, 0.9.1 and 0.9.0 releases); `preview` carries `-rc`/`-beta`/`-alpha` versions. `apt install`
 installs and enables nothing at login: it copies the files, does not start the reader, does not
 enable the user units and does not change GNOME's screen-reader GSetting. Start or stop gorca
 with **Super+Alt+G** or the user unit, and opt into the GNOME switch takeover per user with
@@ -76,6 +84,7 @@ Package contents (see `docs/release/debian.md` for the complete list):
 |---|---|---|
 | `gorca` | amd64 | `/usr/bin/gorca` (unpacked static-musl, no UPX), `/usr/bin/gorca-toggle`, `/usr/bin/gorca-fallback`, `/usr/libexec/gorca/screen-reader-autostart`, the diverted `/etc/xdg/autostart/orca-autostart.desktop`, extensions, first-party add-ons, cue sounds, user units, udev rule, system-wide Shell helper extension, `gorca(1)` manual page and licence notices |
 | `gorca-braille-helper` | amd64 | `/usr/libexec/gorca/gorca-braille-helper` (host-glibc dynamic ELF, `libc6 >= 2.39`) |
+| `gorca-webbridge` | amd64 | `/usr/libexec/gorca/gorca-webbridge` (static-musl Web Bridge native host, no `libc6` dependency, no maintainer scripts) and `/usr/share/gorca/webbridge/{chromium,firefox}/{manifest.json,background.js,content.js}` |
 | `gorca-settings` | all | `gorca-settings` GTK4/libadwaita window, catalogs, desktop entry and icon |
 | `gorca-doc` | all | offline accessible HTML guide under `/usr/share/doc/gorca-doc/html/{en,ru}/` (user guide, command reference, quick reference) |
 | `gorca-archive-keyring` | all | the public OpenPGP archive key for apt `signed-by=` (absent from unsigned staging) |
@@ -596,7 +605,7 @@ without the plugin step.
 `--verify` uses the same options as the install. To test the keybinding without touching the
 desktop, run with a temporary `HOME`/`XDG_CONFIG_HOME` and `GSETTINGS_BACKEND=keyfile`.
 
-## Limitations (0.10.1)
+## Limitations (0.11.0)
 
 - Plugins are on by default from schema 13 (`[plugins] enabled = true`); set
   `[plugins] enabled = false` to turn them off. The plain-binary
@@ -608,6 +617,13 @@ desktop, run with a temporary `HOME`/`XDG_CONFIG_HOME` and `GSETTINGS_BACKEND=ke
   scope containing a terminal node (slice 12h is deferred). Extension and settings catalogs
   (`en`, `ru`) are installed with their components; plugin catalogs ship inside the plugin
   package.
+- Web Bridge (0.11.0, preview, opt-in) ships the native host and gorca-web extension assets but
+  never loads the extension into a browser or writes native-messaging manifests: load the
+  extension explicitly and run `gorca webbridge install --browser firefox,chromium`; the
+  shipped manifests allow only `https://web.telegram.org/*`. The W-2a browser-emulator E2E
+  predates the must-fix round and was not rerun; `gorca doctor webbridge` and Q-7 signing are
+  follow-ups, and explicit `children`/`focus-or-window`/`any` verify timeouts currently speak
+  "No effect" through the shared unverified path (ADR-0040 §2.6 intended report-only timeouts).
 - Braille is optional and validated on a virtual display, not yet on physical braille hardware.
   It needs the optional runtime packages `libbrlapi0.8` (or `brltty`), `liblouis20` and
   `liblouis-data` (the installer does not run apt); the host-glibc helper sidecar is installed by
