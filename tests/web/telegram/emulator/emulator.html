@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Telegram Web A emulator (sanitized, local only)</title>
+<style>
+  /* Sanitized structural mirror of web.telegram.org/a (Ajaxy/telegram-tt) read from prior
+     fixtures/reports. No Telegram code, account data or network resources are used.
+     Messages are div.Message; the selection control is a decorative div+svg (not a
+     checkbox); hover/three-dot and context menus are .MessageContextMenu portals with
+     role=menuitem rows; selection state lives in classes .is-in-selection-mode /
+     .is-selected on .Message; the toolbar count is .MessageSelectToolbar-count. */
+  html, body { margin: 0; height: 100%; font: 15px sans-serif; }
+  #App { display: flex; height: 100vh; }
+  .messages-layout { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .MiddleHeader { padding: 8px 12px; border-bottom: 1px solid #ccc; display: flex; align-items: center; gap: 8px; }
+  .MiddleHeader h3 { margin: 0; font-size: 16px; }
+  .MessageList { flex: 1; min-height: 0; overflow: auto; position: relative; }
+  .Message { padding: 6px 12px; position: relative; cursor: default; }
+  .Message.own { text-align: right; }
+  .Message.is-selected .message-content { outline: 2px solid #3390ec; }
+  .message-content { display: inline-block; background: #eef; border-radius: 8px; padding: 6px 10px; max-width: 70%; text-align: left; position: relative; }
+  .Message.own .message-content { background: #dfd; }
+  .message-title { font-weight: bold; font-size: 13px; color: #36a; }
+  .message-title-name-container.interactive { cursor: pointer; }
+  .sender-title { cursor: pointer; }
+  .text-content { margin-top: 2px; }
+  .text-entity-link { color: #3390ec; cursor: pointer; }
+  .text-entity-link:hover { text-decoration: underline; }
+  .EmbeddedMessage { border-left: 3px solid #36a; padding-left: 6px; margin: 4px 0; font-size: 13px; color: #555; cursor: pointer; }
+  .MessageMeta { float: right; margin-left: 10px; font-size: 11px; color: #888; user-select: none; }
+  .message-select-control { position: absolute; left: 4px; top: 10px; width: 22px; height: 22px; pointer-events: none; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 1px solid #888; background: #fff; }
+  .Message.is-selected .message-select-control { background: #3390ec; border-color: #3390ec; }
+  .Message.is-selected .message-select-control svg path { stroke: #fff; }
+  .message-action-button { position: absolute; right: 8px; top: 6px; width: 26px; height: 26px; border: 0; border-radius: 50%; background: #e6e6e6; cursor: pointer; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+  .Message:hover .message-action-button { background: #cfcfcf; }
+  .message-action-button svg { pointer-events: none; }
+  .Button.toggle-play { width: 32px; height: 32px; border-radius: 50%; border: 1px solid #888; background: #fff; cursor: pointer; }
+  .Button.toggle-play[aria-pressed="true"] { background: #3390ec; color: #fff; }
+  .Button.default.primary { display: inline-flex; width: 32px; height: 32px; border-radius: 50%; background: #3390ec; color: #fff; align-items: center; justify-content: center; cursor: pointer; margin-left: 6px; vertical-align: middle; }
+  .Button.toggle-pin { display: inline-flex; width: 28px; height: 28px; border-radius: 6px; border: 1px solid #888; align-items: center; justify-content: center; cursor: pointer; margin-left: 6px; vertical-align: middle; }
+  .Button.toggle-pin[aria-checked="true"] { background: #3390ec; color: #fff; }
+  .MessageSelectToolbar { position: sticky; bottom: 0; display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #fff; border-top: 1px solid #ccc; }
+  .div-button { width: 36px; height: 36px; border-radius: 50%; background: #eee; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+  .hidden { display: none !important; }
+  #portals .ContextMenuContainer { position: fixed; right: 40px; top: 150px; z-index: 10; background: #fff; border: 1px solid #bbb; border-radius: 8px; box-shadow: 0 2px 10px #0003; }
+  .Menu { background: #fff; }
+  .MenuItem { padding: 8px 14px; cursor: pointer; display: flex; gap: 8px; }
+  .MenuItem:focus { outline: 2px solid #3390ec; }
+  #reply-bar { font-size: 12px; color: #555; padding: 4px 12px; border-top: 1px solid #ddd; background: #f7f7f7; }
+  #mention-status { margin-left: auto; font-size: 12px; color: #555; }
+  .transcription { font-size: 12px; color: #555; margin-left: 6px; }
+</style>
+</head>
+<body>
+<div id="App">
+  <div class="messages-layout">
+    <div class="MiddleHeader">
+      <h3 class="fullName">Test Chat</h3>
+      <span class="status">online</span>
+      <span id="mention-status" aria-live="polite"></span>
+    </div>
+    <div class="MessageList custom-scroll" id="msglist">
+      <div class="messages-container" id="msgs"></div>
+    </div>
+    <div id="reply-bar" class="hidden"></div>
+    <div class="MessageSelectToolbar with-composer hidden" id="sel-toolbar" role="toolbar" aria-label="Selection actions">
+      <input type="checkbox" id="select-all" aria-label="Select all messages">
+      <span class="MessageSelectToolbar-count" id="sel-count">0 selected</span>
+      <div class="div-button item" id="btn-delete" role="button" tabindex="0" aria-label="Delete selected messages" title="Delete selected messages"><i class="icon icon-delete" aria-hidden="true"></i></div>
+      <div class="div-button item" id="btn-copy" role="button" tabindex="0" aria-label="Copy selected messages" title="Copy selected messages"><i class="icon icon-copy" aria-hidden="true"></i></div>
+      <div class="div-button item" id="btn-forward" role="button" tabindex="0" aria-label="Forward selected messages" title="Forward selected messages"><i class="icon icon-forward" aria-hidden="true"></i></div>
+    </div>
+    <div class="Composer"><div id="editable-message-text" contenteditable="true" role="textbox" aria-label="Message" tabindex="0"></div></div>
+  </div>
+  <div id="portals">
+    <div class="ContextMenuContainer hidden" id="menu-container">
+      <div class="Menu compact in-portal MessageContextMenu fluid with-reactions" id="menu" role="menu" aria-label="Message actions">
+        <div class="MessageContextMenu_items scrollable-content custom-scroll">
+          <div class="MenuItem" role="menuitem" tabindex="0" data-action="select"><span>Select</span></div>
+          <div class="MenuItem" role="menuitem" tabindex="0" data-action="reply"><span>Reply</span></div>
+          <div class="MenuItem" role="menuitem" tabindex="0" data-action="copy"><span>Copy</span></div>
+          <div class="MenuItem" role="menuitem" tabindex="0" data-action="forward"><span>Forward</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const rows = [];
+let menuRow = null;
+let inSelection = false;
+
+const state = {
+  chat: "Test Chat",
+  messages: 0,
+  menuOpenFor: null,
+  replyTo: null,
+  inSelectionMode: false,
+  selectedCount: 0,
+  deleted: 0,
+  copied: 0,
+  forwarded: 0,
+  mentionClicks: 0,
+  senderClicks: 0,
+  quoteClicks: 0,
+  menuClicks: 0,
+  voicePlay: 0,
+  transcribe: 0,
+  menuItemClicks: { select: 0, reply: 0, copy: 0, forward: 0 },
+  pinToggles: 0,
+  selectAllToggles: 0,
+  doubleClicks: 0,
+  lastMenuAction: null
+};
+window.__tgEmulator = { state: state, rows: rows };
+
+function addMessage(opts) {
+  const el = document.createElement("div");
+  el.className = "Message message-list-item" + (opts.own ? " own" : "");
+  el.id = "message-" + opts.id;
+  el.dataset.messageId = String(opts.id);
+  let title = "";
+  if (!opts.own) {
+    title = '<div class="message-title"><span class="message-title-name-container interactive"><span class="message-title-name"><span class="sender-title"></span></span></span></div>';
+  }
+  const quote = opts.quote ? '<div class="EmbeddedMessage no-selection" data-testid="embedded-message"><div class="message-title"><span class="message-title-name-container"><span class="sender-title quote-sender">Bob</span></span></div><div class="text-content quote-body">Quoted message preview</div></div>' : "";
+  const voice = opts.voice ? '<button class="Button toggle-play" type="button" aria-label="Play voice message" aria-pressed="false"></button><div class="Button default primary transcribe-button" role="button" tabindex="0"><span class="icon icon-transcribe" aria-hidden="true"></span></div><span class="transcription hidden" data-state="idle">Transcript ready</span>' : "";
+  const mention = opts.mention ? ' <span class="text-entity-link" role="link" tabindex="0" data-entity-type="MessageEntityMention">@someone</span>' : "";
+  const pin = opts.pin ? '<div class="Button toggle-pin" role="checkbox" aria-checked="false" tabindex="0" aria-label="Pin message"></div>' : "";
+  const menuBtn = '<button class="message-action-button" type="button" aria-label="Message menu" title="Message menu"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="13" cy="8" r="1.5"/></svg></button>';
+  el.innerHTML = '<div class="message-content-wrapper"><div class="message-content text" dir="auto">' + title + quote +
+    '<div class="text-content" dir="auto">' + opts.text + mention + '</div>' + voice + pin +
+    '<span class="MessageMeta"><span class="message-time">' + opts.time + '</span></span></div></div>' +
+    '<div class="message-select-control no-selection" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7l3 3 7-7" fill="none" stroke="#888" stroke-width="2"/></svg></div>' +
+    menuBtn;
+  if (!opts.own) el.querySelector(".message-title .sender-title").textContent = opts.sender || "Alice";
+  const menuButton = el.querySelector(".message-action-button");
+  menuButton.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    state.menuClicks++;
+    openMenu(el, "three-dot");
+  });
+  el.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    openMenu(el, "contextmenu");
+  });
+  el.addEventListener("dblclick", (e) => {
+    e.stopPropagation();
+    state.doubleClicks++;
+    state.replyTo = el.id;
+    $("reply-bar").classList.remove("hidden");
+    $("reply-bar").textContent = "Reply opened by double click";
+  });
+  const play = el.querySelector(".toggle-play");
+  if (play) {
+    play.addEventListener("click", (e) => {
+      e.stopPropagation();
+      state.voicePlay++;
+      const on = play.getAttribute("aria-pressed") !== "true";
+      play.setAttribute("aria-pressed", on ? "true" : "false");
+      play.classList.toggle("playing", on);
+    });
+  }
+  const transcribe = el.querySelector(".transcribe-button");
+  if (transcribe) {
+    transcribe.addEventListener("click", (e) => {
+      e.stopPropagation();
+      state.transcribe++;
+      const status = el.querySelector(".transcription");
+      status.classList.remove("hidden");
+      status.dataset.state = "done";
+    });
+  }
+  const pinEl = el.querySelector(".toggle-pin");
+  if (pinEl) {
+    pinEl.addEventListener("click", (e) => {
+      e.stopPropagation();
+      state.pinToggles++;
+      const on = pinEl.getAttribute("aria-checked") !== "true";
+      pinEl.setAttribute("aria-checked", on ? "true" : "false");
+    });
+  }
+  rows.push(el);
+  $("msgs").append(el);
+  state.messages = rows.length;
+}
+
+// Teact-style delegated listener on document for href-less mentions, sender titles,
+// quotes and selection-mode row toggles. The bridge dispatches bubbling events on the
+// target; these handlers must observe them as normal events.
+document.addEventListener("click", (e) => {
+  const t = e.target;
+  if (!t || typeof t.closest !== "function") return;
+  const mention = t.closest(".text-entity-link");
+  if (mention) {
+    state.mentionClicks++;
+    $("mention-status").textContent = "Mention activated";
+    mention.setAttribute("data-activated", "true");
+    return;
+  }
+  const sender = t.closest(".sender-title");
+  if (sender) {
+    state.senderClicks++;
+    sender.setAttribute("data-activated", "true");
+    return;
+  }
+  const quote = t.closest(".EmbeddedMessage");
+  if (quote) {
+    state.quoteClicks++;
+    $("reply-bar").classList.remove("hidden");
+    $("reply-bar").textContent = "Quote jump fired";
+    return;
+  }
+  const row = t.closest(".Message");
+  if (row && inSelection) {
+    toggleSelected(row);
+  }
+});
+
+// Context menu items.
+document.querySelectorAll(".MenuItem").forEach((item) => {
+  item.addEventListener("click", () => {
+    const act = item.dataset.action;
+    const row = menuRow;
+    state.menuItemClicks[act] = (state.menuItemClicks[act] || 0) + 1;
+    state.lastMenuAction = act;
+    closeMenu();
+    if (act === "select" && row) enterSelection(row);
+    else if (act === "reply" && row) {
+      state.replyTo = row.id;
+      $("reply-bar").classList.remove("hidden");
+      $("reply-bar").textContent = "Replying to message";
+    } else if (act === "copy" && row) state.copied++;
+    else if (act === "forward" && row) state.forwarded++;
+  });
+  item.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); item.click(); }
+  });
+});
+
+function openMenu(row, source) {
+  menuRow = row;
+  state.menuOpenFor = row.id;
+  state.lastMenuSource = source || "contextmenu";
+  const c = $("menu-container");
+  c.classList.remove("hidden");
+  c.classList.add("shown", "open");
+  const first = c.querySelector(".MenuItem");
+  if (first) first.focus();
+  document.title = "MENU OPEN " + row.id;
+}
+function closeMenu() {
+  const c = $("menu-container");
+  c.classList.add("hidden");
+  c.classList.remove("shown", "open");
+  menuRow = null;
+  state.menuOpenFor = null;
+}
+
+// Selection mode: real state lives in classes on .Message; the decorative
+// .message-select-control only mirrors it through CSS. The toolbar/count/batch
+// buttons are real page controls, not synthetic nodes.
+function selectedRows() { return rows.filter((r) => r.classList.contains("is-selected")); }
+function updateSelection() {
+  const n = selectedRows().length;
+  state.selectedCount = n;
+  $("sel-count").textContent = n + " selected";
+  const all = $("select-all");
+  all.checked = n > 0 && n === rows.length;
+  all.indeterminate = n > 0 && n < rows.length;
+  if (n === 0 && inSelection) exitSelection();
+}
+function enterSelection(row) {
+  closeMenu();
+  inSelection = true;
+  state.inSelectionMode = true;
+  rows.forEach((r) => r.classList.add("is-in-selection-mode"));
+  if (row) row.classList.add("is-selected");
+  $("sel-toolbar").classList.remove("hidden");
+  $("sel-toolbar").classList.add("shown");
+  updateSelection();
+  document.title = "SELECTION " + state.selectedCount;
+}
+function exitSelection() {
+  inSelection = false;
+  state.inSelectionMode = false;
+  rows.forEach((r) => r.classList.remove("is-in-selection-mode", "is-selected"));
+  $("sel-toolbar").classList.add("hidden");
+  $("sel-toolbar").classList.remove("shown");
+  $("sel-count").textContent = "0 selected";
+  state.selectedCount = 0;
+  const all = $("select-all");
+  all.checked = false;
+  all.indeterminate = false;
+  document.title = "SELECTION 0";
+}
+function toggleSelected(row) {
+  row.classList.toggle("is-selected");
+  updateSelection();
+  document.title = "SELECTION " + state.selectedCount;
+}
+$("select-all").addEventListener("click", (e) => {
+  state.selectAllToggles++;
+  const checked = $("select-all").checked;
+  if (!inSelection) {
+    inSelection = true;
+    state.inSelectionMode = true;
+    rows.forEach((r) => r.classList.add("is-in-selection-mode"));
+    $("sel-toolbar").classList.remove("hidden");
+    $("sel-toolbar").classList.add("shown");
+  }
+  rows.forEach((r) => r.classList.toggle("is-selected", checked));
+  updateSelection();
+});
+$("btn-delete").addEventListener("click", () => {
+  state.deleted += selectedRows().length;
+  selectedRows().forEach((r) => { r.classList.add("is-deleted"); r.classList.remove("is-selected"); });
+  updateSelection();
+});
+$("btn-copy").addEventListener("click", () => {
+  state.copied += selectedRows().length;
+  $("reply-bar").classList.remove("hidden");
+  $("reply-bar").textContent = "Copied " + selectedRows().length;
+});
+$("btn-forward").addEventListener("click", () => {
+  state.forwarded += selectedRows().length;
+  $("reply-bar").classList.remove("hidden");
+  $("reply-bar").textContent = "Forward " + selectedRows().length;
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { closeMenu(); if (inSelection) exitSelection(); }
+});
+
+// Sanitized fixture data: pseudonymous, local only.
+[
+  { id: 1, text: "Hello there", time: "10:00", sender: "Alice" },
+  { id: 2, text: "My reply", time: "10:01", own: true },
+  { id: 3, text: "Ping", time: "10:02", sender: "Alice", mention: true },
+  { id: 4, text: "", time: "10:03", sender: "Alice", voice: true },
+  { id: 5, text: "Quoted reply text", time: "10:04", sender: "Alice", quote: true },
+  { id: 6, text: "Another message", time: "10:05", sender: "Alice", pin: true }
+].forEach(addMessage);
+</script>
+</body>
+</html>

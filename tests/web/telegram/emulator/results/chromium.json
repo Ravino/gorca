@@ -1,0 +1,53 @@
+{
+  "browser": "chromium",
+  "results": [
+    {
+      "name": "handshake",
+      "ok": true,
+      "detail": "proto=1 origins=['http://127.0.0.1/*', 'http://localhost/*']"
+    },
+    {
+      "name": "static_hygiene",
+      "ok": true,
+      "detail": "content=22047B background=10887B"
+    }
+  ],
+  "summary": {
+    "total": 2,
+    "passed": 2,
+    "failed": 0
+  },
+  "snapshot": {
+    "state": "READY",
+    "enabled": true,
+    "proto": 1,
+    "socket": "/var/tmp/gorca-0110-release/wbtmp/gorca-wb.9KC3Hy/tmp/gorca-wb-chr-hjdghm6h/wb.sock",
+    "extension_id": "kegjemngccbbnpafcjalhainckbniakg",
+    "browser": "chromium",
+    "version": "0.2.0",
+    "private": false,
+    "origins": [
+      "http://127.0.0.1/*",
+      "http://localhost/*"
+    ],
+    "counters": {
+      "frames_in": 1,
+      "frames_out": 1,
+      "malformed": 0,
+      "late_replies": 0,
+      "timeouts": 0,
+      "rate_limited": 0,
+      "refused": {},
+      "requests": 0,
+      "hello_ok": 1,
+      "disconnects": 0,
+      "connections": 1
+    }
+  },
+  "hygiene": {
+    "ok": true,
+    "violations": [],
+    "content_bytes": 22047,
+    "background_bytes": 10887
+  }
+}

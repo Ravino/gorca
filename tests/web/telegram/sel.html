@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Telegram Web selection</title>
+<style>
+  /* DOM shaped like web.telegram.org/a in selection mode (read 2026-12-25): messages are div.Message
+     with a decorative div.message-select-control (icon only, aria-hidden, pointer-events:none), no
+     checkbox/radio; selection mode is a class on each row and the selected row keeps is-selected.
+     The context menu is a portal wrapper .MessageContextMenu with role=menuitem rows. */
+  html, body { margin: 0; height: 100%; font: 15px sans-serif; }
+  #App { display: flex; height: 100vh; }
+  .messages-layout { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .MiddleHeader { padding: 8px 12px; border-bottom: 1px solid #ccc; }
+  .MiddleHeader h3 { margin: 0; font-size: 16px; }
+  .MessageList { flex: 1; min-height: 0; overflow: auto; position: relative; }
+  .Message { padding: 4px 12px; position: relative; }
+  .Message.own { text-align: right; }
+  .message-content { display: inline-block; background: #eef; border-radius: 8px; padding: 4px 8px; max-width: 70%; text-align: left; }
+  .Message.own .message-content { background: #dfd; }
+  .message-title { font-weight: bold; font-size: 13px; color: #36a; }
+  .message-title-name-container.interactive { cursor: pointer; }
+  .sender-title { cursor: pointer; }
+  .MessageMeta { float: right; margin-left: 10px; font-size: 11px; color: #888; user-select: none; }
+  .Message.is-selected .message-content { outline: 2px solid #3390ec; }
+  .message-select-control { position: absolute; left: 4px; top: 8px; width: 24px; height: 24px; pointer-events: none; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 1px solid #888; }
+  .Message.is-selected .message-select-control { background: #3390ec; }
+  .MessageSelectToolbar { position: sticky; bottom: 0; display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: #fff; border-top: 1px solid #ccc; }
+  .div-button { width: 36px; height: 36px; border-radius: 50%; background: #eee; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+  #portals .ContextMenuContainer { position: fixed; left: 420px; top: 240px; z-index: 10; background: #fff; border: 1px solid #bbb; border-radius: 8px; }
+  .Menu { background: #fff; }
+  .MenuItem { padding: 8px 14px; cursor: pointer; display: flex; gap: 8px; }
+  .MenuItem:focus { outline: 2px solid #3390ec; }
+  .EmbeddedMessage { border-left: 3px solid #36a; padding-left: 6px; margin-bottom: 4px; font-size: 13px; color: #555; }
+  .hidden { display: none !important; }
+  .Button.toggle-play { width: 32px; height: 32px; border-radius: 50%; }
+</style>
+</head>
+<body>
+<div id="App">
+  <div class="messages-layout">
+    <div class="MiddleHeader"><div class="ChatInfo"><div class="info"><div class="title"><h3 class="fullName">Test Chat</h3></div><span class="status">online</span></div></div></div>
+    <div class="MessageList custom-scroll" id="msglist">
+      <div class="messages-container" id="msgs"></div>
+    </div>
+    <div class="MessageSelectToolbar with-composer hidden" id="sel-toolbar">
+      <span class="MessageSelectToolbar-count" id="sel-count">0 selected</span>
+      <div class="div-button item" role="button" tabindex="0" aria-label="Delete selected messages" title="Delete selected messages"><i class="icon icon-delete" aria-hidden="true"></i></div>
+      <div class="div-button item" role="button" tabindex="0" aria-label="Copy selected messages" title="Copy selected messages"><i class="icon icon-copy" aria-hidden="true"></i></div>
+      <div class="div-button item" role="button" tabindex="0" aria-label="Forward selected messages" title="Forward selected messages"><i class="icon icon-forward" aria-hidden="true"></i></div>
+    </div>
+    <div class="Composer"><div id="editable-message-text" contenteditable="true" role="textbox" aria-label="Message" tabindex="0"></div></div>
+  </div>
+  <div id="portals">
+    <div class="ContextMenuContainer hidden" id="menu-container">
+      <div class="Menu compact in-portal MessageContextMenu fluid with-reactions" id="menu">
+        <div class="MessageContextMenu_items scrollable-content custom-scroll">
+          <div class="MenuItem" role="menuitem" tabindex="0" data-action="select"><span>Select</span></div>
+          <div class="MenuItem" role="menuitem" tabindex="0" data-action="reply"><span>Reply</span></div>
+          <div class="MenuItem" role="menuitem" tabindex="0" data-action="copy"><span>Copy</span></div>
+          <div class="MenuItem" role="menuitem" tabindex="0" data-action="forward"><span>Forward</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const rows = [];
+let menuRow = null;
+
+function addMessage(opts) {
+  const el = document.createElement("div");
+  el.className = "Message message-list-item" + (opts.own ? " own" : "");
+  el.id = "message-" + opts.id;
+  el.dataset.messageId = String(opts.id);
+  let title = "";
+  if (!opts.own) {
+    title = '<div class="message-title"><span class="message-title-name-container interactive"><span class="message-title-name"><span class="sender-title"></span></span></span></div>';
+  }
+  let quote = opts.quote ? '<div class="EmbeddedMessage no-selection"><div class="message-title"><span class="message-title-name-container"><span class="sender-title"></span></span></div><div class="text-content">quoted text</div></div>' : "";
+  let voice = opts.voice ? '<button class="Button toggle-play" aria-label="Play voice message"></button><div class="Button default primary" role="button" tabindex="0"><span class="icon icon-transcribe" aria-hidden="true"></span></div>' : "";
+  let mention = opts.mention ? ' <a class="text-entity-link" data-entity-type="MessageEntityMention">@someone</a>' : "";
+  el.innerHTML = '<div class="message-content-wrapper"><div class="message-content text" dir="auto">' + title + quote +
+    '<div class="text-content" dir="auto">' + opts.text + mention + '</div>' + voice +
+    '<span class="MessageMeta"><span class="message-time">' + opts.time + '</span></span></div></div>' +
+    '<div class="message-select-control no-selection"><i class="icon icon-check message-select-control-icon" aria-hidden="true"></i></div>';
+  if (!opts.own) el.querySelector(".message-title .sender-title").textContent = opts.sender || "Alice";
+  if (opts.quote) el.querySelector(".EmbeddedMessage .sender-title").textContent = "Bob";
+  el.addEventListener("contextmenu", (e) => { e.preventDefault(); openMenu(el); });
+  el.addEventListener("click", (e) => {
+    const t = e.target;
+    if (t.closest && t.closest(".text-entity-link")) { activate("mention"); return; }
+    if (t.closest && t.closest(".sender-title, .message-title-name-container")) { activate("sender"); return; }
+    if (t.closest && t.closest(".EmbeddedMessage")) { activate("quote"); return; }
+    if (inSelection && el.classList.contains("is-in-selection-mode")) toggleSelected(el);
+  });
+  rows.push(el);
+  $("msgs").append(el);
+}
+
+const data = [
+  { id: 1, text: "Hello there", time: "10:00", sender: "Alice" },
+  { id: 2, text: "My reply", time: "10:01", own: true },
+  { id: 3, text: "Ping", time: "10:02", sender: "Alice", mention: true },
+  { id: 4, text: "", time: "10:03", sender: "Alice", voice: true },
+  { id: 5, text: "Quoted reply text", time: "10:04", sender: "Alice", quote: true },
+  { id: 6, text: "Another message", time: "10:05", sender: "Alice" },
+];
+data.forEach(addMessage);
+
+// ---------------------------------------------------------------- context menu
+function openMenu(row) {
+  menuRow = row;
+  const c = $("menu-container");
+  c.classList.remove("hidden");
+  c.classList.add("shown", "open");
+  const first = c.querySelector(".MenuItem");
+  if (first) first.focus();
+  document.title = "MENU OPEN";
+}
+function closeMenu() {
+  const c = $("menu-container");
+  if (!c) return;
+  c.classList.add("hidden");
+  c.classList.remove("shown", "open");
+  menuRow = null;
+}
+document.querySelectorAll(".MenuItem").forEach((item) => {
+  item.addEventListener("click", () => {
+    const act = item.dataset.action;
+    const row = menuRow;
+    closeMenu();
+    if (act === "select" && row) enterSelection(row);
+  });
+  item.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); item.click(); }
+  });
+});
+
+// ---------------------------------------------------------------- selection mode
+let inSelection = false;
+function selectedRows() { return rows.filter((r) => r.classList.contains("is-selected")); }
+function updateSelection() {
+  const n = selectedRows().length;
+  $("sel-count").textContent = n + " selected";
+  if (n === 0 && inSelection) exitSelection();
+}
+function enterSelection(row) {
+  closeMenu();
+  inSelection = true;
+  rows.forEach((r) => r.classList.add("is-in-selection-mode"));
+  row.classList.add("is-selected");
+  $("sel-toolbar").classList.remove("hidden");
+  $("sel-toolbar").classList.add("shown");
+  updateSelection();
+  document.title = "SELECTION " + selectedRows().length;
+}
+function exitSelection() {
+  inSelection = false;
+  rows.forEach((r) => r.classList.remove("is-in-selection-mode", "is-selected"));
+  $("sel-toolbar").classList.add("hidden");
+  $("sel-toolbar").classList.remove("shown");
+  $("sel-count").textContent = "0 selected";
+  document.title = "SELECTION 0";
+}
+function toggleSelected(row) {
+  row.classList.toggle("is-selected");
+  updateSelection();
+  document.title = "SELECTION " + selectedRows().length;
+}
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { closeMenu(); if (inSelection) exitSelection(); }
+});
+
+// ---------------------------------------------------------------- links
+function activate(what) {
+  document.title = "ACTIVATED " + what.toUpperCase();
+}
+
+render = () => {};
+</script>
+</body>
+</html>

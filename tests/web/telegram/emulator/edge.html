@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Web Bridge edge cases (local sanitized fixture)</title>
+<style>
+  body { margin: 16px; font: 14px sans-serif; }
+  .row { margin: 8px 0; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .box { padding: 6px 10px; border: 1px solid #888; border-radius: 6px; cursor: pointer; background: #eef; }
+  .SecretBox { padding: 6px 10px; border: 1px solid #c00; }
+  .DupWrap { display: inline-block; }
+  .DupTarget { padding: 6px 10px; border: 1px solid #08a; background: #dfd; }
+  .Offscreen { position: absolute; left: -9999px; top: 0; }
+  .CoverWrap { position: relative; display: inline-block; }
+  .CoverOverlay { position: absolute; inset: 0; z-index: 5; background: #0003; }
+  .covered { position: absolute; inset: 0; pointer-events: none; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<h1>Web Bridge fail-closed / recipe fixture</h1>
+<div id="canary" class="box">CANARY_TEXT_DO_NOT_LEAK_7f1e</div>
+<div class="row">
+  <button id="btn-click" class="box ClickTarget" aria-label="Click target">Click</button>
+  <div id="context-target" class="box ContextTarget" role="button" tabindex="0" aria-label="Context target">Context target</div>
+  <div id="dblclick-target" class="box DoubleTarget" role="button" tabindex="0" aria-label="Double click target">Double click target</div>
+  <button id="prevented-btn" class="box PreventedTarget" aria-label="Prevent default">Prevent default</button>
+</div>
+<div class="row">
+  <input type="checkbox" id="native-check" aria-label="Native checkbox">
+  <div id="custom-check" class="box CustomCheck" role="checkbox" aria-checked="false" tabindex="0" aria-label="Custom check">Custom check</div>
+  <div id="expandable" class="box ExpandTarget" role="button" aria-expanded="false" tabindex="0" aria-label="Expand target">Expand target</div>
+</div>
+<div class="row">
+  <div id="hover-target" class="box HoverTarget" role="button" tabindex="0" aria-label="Hover target">Hover target</div>
+  <button id="changed-target" class="box ChangedTarget" aria-label="Changed target">Changed target</button>
+</div>
+<div class="row">
+  <div id="hidden-wrap"><div id="hidden-target" class="box HiddenTarget" hidden aria-label="Hidden target">Hidden</div></div>
+  <div id="inert-wrap" inert><div id="inert-target" class="box InertTarget" aria-label="Inert target">Inert</div></div>
+  <div id="ariahidden-wrap" aria-hidden="true"><div id="ariahidden-target" class="box AriaHiddenTarget" aria-label="Aria hidden target">Aria hidden</div></div>
+  <button id="disabled-target" class="box" disabled aria-label="Disabled target">Disabled</button>
+</div>
+<div class="row">
+  <input id="password-field" type="password" aria-label="Password" autocomplete="current-password">
+  <div id="secret-marked" class="SecretBox" data-gorca-secret aria-label="Secret marked">Secret marked</div>
+  <input id="off-complete" autocomplete="one-time-code" aria-label="One time code">
+</div>
+<div class="row">
+  <div id="ambig-wrap">
+    <div class="DupWrap"><div class="DupTarget">Dup A</div></div>
+    <div class="DupWrap"><div class="DupTarget">Dup B</div></div>
+  </div>
+  <div class="CoverWrap"><div id="covered-target" class="box CoveredTarget" aria-label="Covered target">Covered</div><div class="CoverOverlay"></div></div>
+  <div id="offscreen-target" class="box Offscreen OffscreenTarget" aria-label="Offscreen target">Offscreen</div>
+</div>
+<div class="row">
+  <button id="unique-btn" class="box UniqueTarget" aria-label="Unique target">Unique target</button>
+  <div id="remove-target" class="box RemoveTarget" aria-label="Removable target">Removable target</div>
+</div>
+<script>
+"use strict";
+window.__eventLog = [];
+window.__edgeState = {
+  clicks: {}, contextmenus: {}, dblclicks: {}, pointerdown: 0, mousedown: 0, pointerup: 0, mouseup: 0,
+  prevented: 0, lastContext: null, pointerenter: 0, mouseenter: 0
+};
+{
+  const ht = document.getElementById("hover-target");
+  ["pointerenter", "mouseenter"].forEach((type) => ht.addEventListener(type, () => { window.__edgeState[type]++; }));
+}
+function rec(e) {
+  if (window.__eventLog.length >= 500) return;
+  const t = e.target;
+  window.__eventLog.push({
+    type: e.type,
+    isTrusted: !!e.isTrusted,
+    button: e.button,
+    buttons: e.buttons,
+    detail: e.detail,
+    clientX: Math.round(e.clientX),
+    clientY: Math.round(e.clientY),
+    targetId: t && t.id ? t.id : "",
+    targetTag: t && t.tagName ? t.tagName.toLowerCase() : ""
+  });
+}
+["pointerover", "pointerenter", "mouseover", "mouseenter", "pointermove", "mousemove",
+ "pointerdown", "mousedown", "pointerup", "mouseup", "click", "dblclick", "contextmenu"].forEach((type) => {
+  document.addEventListener(type, rec, { capture: true });
+});
+document.addEventListener("pointerdown", () => { window.__edgeState.pointerdown++; }, true);
+document.addEventListener("mousedown", () => { window.__edgeState.mousedown++; }, true);
+document.addEventListener("pointerup", () => { window.__edgeState.pointerup++; }, true);
+document.addEventListener("mouseup", () => { window.__edgeState.mouseup++; }, true);
+document.addEventListener("click", (e) => {
+  const t = e.target;
+  if (!t || !t.closest) return;
+  const clickEl = t.closest("#btn-click");
+  if (clickEl) { window.__edgeState.clicks.click = (window.__edgeState.clicks.click || 0) + 1; }
+  if (t.closest("#prevented-btn")) {
+    e.preventDefault();
+    window.__edgeState.prevented++;
+    window.__edgeState.clicks.prevented = (window.__edgeState.clicks.prevented || 0) + 1;
+  }
+  if (t.closest("#custom-check")) {
+    const el = t.closest("#custom-check");
+    const on = el.getAttribute("aria-checked") !== "true";
+    el.setAttribute("aria-checked", on ? "true" : "false");
+  }
+  if (t.closest("#expandable")) {
+    const el = t.closest("#expandable");
+    const on = el.getAttribute("aria-expanded") !== "true";
+    el.setAttribute("aria-expanded", on ? "true" : "false");
+  }
+  if (t.closest("#hover-target")) { window.__edgeState.clicks.hover = (window.__edgeState.clicks.hover || 0) + 1; }
+  if (t.closest("#unique-btn")) { window.__edgeState.clicks.unique = (window.__edgeState.clicks.unique || 0) + 1; }
+  if (t.closest("#remove-target")) { window.__edgeState.clicks.remove = (window.__edgeState.clicks.remove || 0) + 1; }
+  if (t.closest("#changed-target")) { window.__edgeState.clicks.changed = (window.__edgeState.clicks.changed || 0) + 1; }
+});
+document.addEventListener("contextmenu", (e) => {
+  if (e.target && e.target.closest && e.target.closest("#context-target")) {
+    e.preventDefault();
+    window.__edgeState.contextmenus.context = (window.__edgeState.contextmenus.context || 0) + 1;
+    window.__edgeState.lastContext = { clientX: Math.round(e.clientX), clientY: Math.round(e.clientY), button: e.button };
+  }
+});
+document.addEventListener("dblclick", (e) => {
+  if (e.target && e.target.closest && e.target.closest("#dblclick-target")) {
+    window.__edgeState.dblclicks.dbl = (window.__edgeState.dblclicks.dbl || 0) + 1;
+  }
+});
+document.addEventListener("mouseenter", (e) => {
+  if (e.target && e.target.closest && e.target.closest("#hover-target")) {
+    window.__edgeState.hoverEnter = (window.__edgeState.hoverEnter || 0) + 1;
+  }
+}, true);
+document.addEventListener("pointerover", (e) => {
+  if (e.target && e.target.closest && e.target.closest("#hover-target")) {
+    window.__edgeState.pointerOver = (window.__edgeState.pointerOver || 0) + 1;
+  }
+}, true);
+</script>
+</body>
+</html>

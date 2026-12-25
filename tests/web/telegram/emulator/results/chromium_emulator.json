@@ -1,0 +1,121 @@
+{
+  "browser": "chromium",
+  "results": [
+    {
+      "name": "menu_button_click",
+      "ok": true,
+      "detail": "opens .MessageContextMenu via three-dot recipe"
+    },
+    {
+      "name": "selection_mode_entry",
+      "ok": true,
+      "detail": "menu item Select enters selection; toolbar/count reflect state"
+    },
+    {
+      "name": "decorative_select_control_refused",
+      "ok": true,
+      "detail": "no fake checkbox: decorative aria-hidden div fails closed"
+    },
+    {
+      "name": "selection_row_toggle",
+      "ok": true,
+      "detail": "row click toggles .is-selected; count/toolbar stay in sync"
+    },
+    {
+      "name": "native_checkbox_state",
+      "ok": true,
+      "detail": "select-all native checkbox toggles checked and selection state"
+    },
+    {
+      "name": "toolbar_batch_actions",
+      "ok": true,
+      "detail": "copy/delete toolbar buttons run real handlers; delete exits mode"
+    },
+    {
+      "name": "mention_click",
+      "ok": true,
+      "detail": "href-less span @mention document-level handler fires"
+    },
+    {
+      "name": "sender_title_ambiguous_fail_closed",
+      "ok": true,
+      "detail": "bounded ancestor path keeps sender titles fail-closed"
+    },
+    {
+      "name": "quote_reply_click",
+      "ok": true,
+      "detail": ".EmbeddedMessage click handler fires"
+    },
+    {
+      "name": "double_click_reply",
+      "ok": true,
+      "detail": "double_click recipe fires click(detail=1/2)+dblclick"
+    },
+    {
+      "name": "voice_play_toggle",
+      "ok": true,
+      "detail": "button.toggle-play click toggles aria-pressed; snapshot reflects it"
+    },
+    {
+      "name": "transcribe_button",
+      "ok": true,
+      "detail": "empty-name div[role=button] transcribe click works; focus snapshot"
+    },
+    {
+      "name": "custom_checkbox_state",
+      "ok": true,
+      "detail": "role=checkbox aria-checked reflects toggle state in snapshot"
+    },
+    {
+      "name": "context_menu_recipe",
+      "ok": true,
+      "detail": "contextmenu recipe opens .MessageContextMenu; Reply menu item works"
+    },
+    {
+      "name": "origin_binding_extension",
+      "ok": true,
+      "detail": "serve origin mismatch refused by content script"
+    },
+    {
+      "name": "privacy_no_page_text_in_frames",
+      "ok": true,
+      "detail": "128 frames scanned"
+    }
+  ],
+  "summary": {
+    "total": 16,
+    "passed": 16,
+    "failed": 0
+  },
+  "snapshot": {
+    "state": "READY",
+    "enabled": true,
+    "proto": 1,
+    "socket": "/var/tmp/gorca-0110-release/wbtmp/gorca-wb.9KC3Hy/tmp/gorca-wb-chr-hjdghm6h/wb.sock",
+    "extension_id": "kegjemngccbbnpafcjalhainckbniakg",
+    "browser": "chromium",
+    "version": "0.2.0",
+    "private": false,
+    "origins": [
+      "http://127.0.0.1/*",
+      "http://localhost/*"
+    ],
+    "counters": {
+      "frames_in": 64,
+      "frames_out": 64,
+      "malformed": 0,
+      "late_replies": 0,
+      "timeouts": 0,
+      "rate_limited": 0,
+      "refused": {
+        "AriaHidden": 1,
+        "Ambiguous": 1,
+        "OriginMismatch": 1
+      },
+      "requests": 63,
+      "hello_ok": 1,
+      "disconnects": 0,
+      "connections": 1
+    }
+  }
+}

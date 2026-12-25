@@ -17,7 +17,7 @@ SCEN = os.environ.get("TG_SCEN", "list")
 BROWSER = os.environ.get("TG_BROWSER", "firefox")
 DOWN, UP, RIGHT, LEFT, HOME, END, TAB, ESC, ENTER = 108, 103, 106, 105, 102, 107, 15, 1, 28
 SHIFT, CTRL, INSERT, SPACE, PGUP, PGDN = 42, 29, 110, 57, 104, 109
-L = {"l": 38, "f5": 63, "a": 30, "b": 48, "h": 35, "i": 23, "k": 37, "t": 20, "e": 18, "s": 31, "x": 45, "1": 2}
+L = {"l": 38, "f5": 63, "a": 30, "b": 48, "h": 35, "i": 23, "k": 37, "t": 20, "e": 18, "s": 31, "x": 45, "1": 2, "m": 50, "p": 25}
 T0 = time.monotonic()
 fails = 0
 
@@ -438,6 +438,21 @@ elif SCEN == "plugin":
         print("link quick nav said:", lk[:8], flush=True)
         names = [s for s in lk if re.search(r"link", s) and "no next link" not in s]
         verdict(bool(names) == on, "Web A sender names and mentions are links exactly when the plugin is on", f"found={len(names)} on={on}")
+
+elif SCEN == "sel":
+    # Selection mode / message menu / mention fixture (sel.html): the plugin on; real keys.
+    on = os.environ.get("TG_PLUGINS", "off") == "on"
+    time.sleep(2.0)
+    print("title0", doc_title(), flush=True)
+    step("next list item", L["i"], wait=0.8)
+    step("vactions menu", L["m"], wait=0.8)
+    step("run first action", ENTER, wait=1.5, settle=1.0)
+    print("after menu title=", doc_title(), flush=True)
+    step("select menu item", ENTER, wait=1.5, settle=1.0)
+    print("after select title=", doc_title(), flush=True)
+    step("next list item 2", L["i"], wait=0.6)
+    step("toggle row", ENTER, wait=1.2, settle=1.0)
+    print("after toggle title=", doc_title(), flush=True)
 
 elif SCEN == "chatlist":
     # The owner's report (2026-10-26): after a page refresh, in the chat list, Enter on a row does nothing,

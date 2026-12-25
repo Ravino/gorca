@@ -1,0 +1,135 @@
+{
+  "browser": "chromium",
+  "results": [
+    {
+      "name": "recipe_click_sequence",
+      "ok": true,
+      "detail": "events=['pointerover', 'pointerenter', 'mouseover', 'mouseenter', 'pointermove', 'mousemove', 'pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']"
+    },
+    {
+      "name": "recipe_hover_events",
+      "ok": true,
+      "detail": "pointerover/enter + mouseover/enter fire on target"
+    },
+    {
+      "name": "recipe_prevented",
+      "ok": true,
+      "detail": "preventDefault reports delivered+cancelled without retry"
+    },
+    {
+      "name": "recipe_context_menu",
+      "ok": true,
+      "detail": "events=['pointerover', 'pointerenter', 'mouseover', 'mouseenter', 'pointermove', 'mousemove', 'pointerdown', 'mousedown', 'contextmenu', 'pointerup', 'mouseup'], button=2, untrusted"
+    },
+    {
+      "name": "recipe_double_click",
+      "ok": true,
+      "detail": "clicks detail=[1,2] + dblclick(detail=2)"
+    },
+    {
+      "name": "native_checkbox_toggle",
+      "ok": true,
+      "detail": "dispatchEvent click triggers native default action"
+    },
+    {
+      "name": "custom_checkbox_toggle",
+      "ok": true,
+      "detail": "aria-checked changes verified in state snapshot"
+    },
+    {
+      "name": "expand_recipe",
+      "ok": true,
+      "detail": "aria-expanded changes verified in state snapshot"
+    },
+    {
+      "name": "fail_closed_resolve",
+      "ok": true,
+      "detail": "#hidden-target->NotVisible, #inert-target->Inert, #ariahidden-target->AriaHidden, #disabled-target->Disabled, #password-field->Secret, #secret-marked->Secret, #covered-target->Covered, #offscreen-target->NotVisible, .DupTarget->Ambiguous"
+    },
+    {
+      "name": "secret_no_frames",
+      "ok": true,
+      "detail": "secret flag refused before any frame"
+    },
+    {
+      "name": "origin_denied_no_frames",
+      "ok": true,
+      "detail": "ungranted origin refused before any frame"
+    },
+    {
+      "name": "missing_handle_fail_closed",
+      "ok": true,
+      "detail": "unknown handle refused as Stale"
+    },
+    {
+      "name": "released_handle_stale",
+      "ok": true,
+      "detail": "released handle cannot be replayed"
+    },
+    {
+      "name": "invalidate_generation",
+      "ok": true,
+      "detail": "invalidate revokes handles; fresh resolve works"
+    },
+    {
+      "name": "removed_element_stale",
+      "ok": true,
+      "detail": "removed target refuses dispatch; zero handler calls"
+    },
+    {
+      "name": "changed_descriptor_refused",
+      "ok": true,
+      "detail": "changed target attributes -> Changed; zero handler calls"
+    },
+    {
+      "name": "privacy_canary",
+      "ok": true,
+      "detail": "canary and labels absent from all bridge frames"
+    }
+  ],
+  "summary": {
+    "total": 17,
+    "passed": 17,
+    "failed": 0
+  },
+  "snapshot": {
+    "state": "READY",
+    "enabled": true,
+    "proto": 1,
+    "socket": "/var/tmp/gorca-0110-release/wbtmp/gorca-wb.9KC3Hy/tmp/gorca-wb-chr-hjdghm6h/wb.sock",
+    "extension_id": "kegjemngccbbnpafcjalhainckbniakg",
+    "browser": "chromium",
+    "version": "0.2.0",
+    "private": false,
+    "origins": [
+      "http://127.0.0.1/*",
+      "http://localhost/*"
+    ],
+    "counters": {
+      "frames_in": 120,
+      "frames_out": 120,
+      "malformed": 0,
+      "late_replies": 0,
+      "timeouts": 0,
+      "rate_limited": 0,
+      "refused": {
+        "AriaHidden": 2,
+        "Ambiguous": 2,
+        "OriginMismatch": 1,
+        "NotVisible": 2,
+        "Inert": 1,
+        "Disabled": 1,
+        "Secret": 3,
+        "Covered": 1,
+        "Denied": 1,
+        "Stale": 4,
+        "Changed": 1
+      },
+      "requests": 119,
+      "hello_ok": 1,
+      "disconnects": 0,
+      "connections": 1
+    }
+  },
+  "captured_frames": 240
+}
