@@ -10,10 +10,10 @@ root, container or chroot.
 ## 1. Packages
 
 `debian/control` builds five binary packages from one source package (`gorca`,
-`0.9.3-1` for the current `v0.9.3` patch release (`0.9.2-1`, `0.9.1-1` and `0.9.0-1` remain
-attached to the immutable `v0.9.2`, `v0.9.1` and `v0.9.0` releases); the Debian version is
-generated from the release tag: `v0.9.0-rc.1` → `0.9.0~rc.1-1`, `v0.9.3` → `0.9.3-1`; the §5 tables record the earlier
-`0.9.0~alpha.1-1` slice measurements):
+`0.10.0-1` for the current `v0.10.0` release (`0.9.3-1`, `0.9.2-1`, `0.9.1-1` and `0.9.0-1`
+remain attached to the immutable `v0.9.3`, `v0.9.2`, `v0.9.1` and `v0.9.0` releases); the
+Debian version is generated from the release tag: `v0.9.0-rc.1` → `0.9.0~rc.1-1`, `v0.10.0` →
+`0.10.0-1`; the §5 tables record the earlier `0.9.0~alpha.1-1` slice measurements):
 
 | Package | Architecture | Contents |
 |---|---|---|
@@ -90,7 +90,7 @@ Source package (self-contained offline build: public tree + `vendor/` Cargo crat
 tools/release/build-source-package.sh --out dist/source --version "$(git describe --tags --exact-match)"
 ```
 
-It exports tracked files plus non-ignored untracked files (no `.git`, `local-agent-config`, `bench`, `refs`,
+It exports tracked files plus non-ignored untracked files (no `.git`, `.claude`, `bench`, `refs`,
 `research`, private add-ons, build output or key material), runs
 `cargo vendor --locked --sync plugins/telegram-web/Cargo.toml`, verifies both lock files did not
 change, adds `source.crates-io` replacement in `.cargo/config.toml` and
@@ -281,6 +281,11 @@ Overlap with the other 0.9d slices:
   pages are built from the English guide pages plus `README.ru.md` until the full localized guide
   lands. The man page stays generated from `gorca --help` by `debian/gen-manpage.py` into
   `debian/build/man/gorca.1` (installed as `/usr/share/man/man1/gorca.1.gz`).
+- **0.10.0 status (2026-12-25):** `v0.10.0` is the quick-win feature release (schema 13
+  defaults-on with kill-switches and safe mode, universal representation coverage/cache, NVDA M7
+  quick-navigation/info commands, Telegram Web fixes and pin `7f5de7e5…`, W-1/W-0, ADR-0040
+  Proposed). Debian packaging and asset families are unchanged (see
+  [`0.10.0-rc-notes.md`](0.10.0-rc-notes.md)).
 - **0.9.3 patch status (2026-12-24):** `v0.9.3` is the fix-forward patch over the immutable
   `v0.9.2`, `v0.9.1` and `v0.9.0` releases, with the same Debian packaging and assets. It fixes
   the `v0.9.2` tag testkit wait and apt-repo container `shell: bash` step plus the

@@ -1,3 +1,21 @@
+gorca (0.10.0-1) trixie; urgency=medium
+
+  * Quick-win release "works out of the box everywhere". Schema 13 flips the
+    implemented preview layers, plugins, virtual actions and synthetic
+    structures on by default with per-key false kill-switches, safe mode
+    forcing experimental flags off, learned_weights staying false (no
+    qualified weights pack is bundled), and preset quick-access chords.
+  * Universal representation coverage and cache for native apps, terminal and
+    desktop with stale-while-rebuild and immediate privacy/secret drops.
+  * All 38 remaining NVDA M7 quick-navigation/info commands plus gorca.quit
+    (356 commands: 355 implemented / 1 planned debug.explain_last in release).
+  * Telegram Web selection/checkbox/menu/link fixes, tightened decorative hide
+    rule, pin 7f5de7e5...; W-1 plugin Check state, browse selection speech and
+    ActionClass priority; W-0 measurements; ADR-0040 Proposed.
+  * Same five Debian packages, source package and 21-asset set as 0.9.x.
+
+ -- Evgeniy Nekrasov <evgeniy@nekrasov.pw>  Fri, 25 Dec 2026 08:30:00 +0000
+
 gorca (0.9.3-1) trixie; urgency=medium
 
   * Fix-forward patch on 0.9.2; the published v0.9.0, v0.9.1 and v0.9.2 tags,

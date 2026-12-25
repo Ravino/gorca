@@ -8,34 +8,38 @@ gorca (Gorca Orchestrates Real-time Concurrent Accessibility) is a screen reader
 meant to be a fast, stable replacement for Orca: it runs on an async event loop with explicit state
 machines and is designed to stay responsive when the desktop or an application misbehaves.
 
-**Status: 0.9.3 early alpha patch release.** Phase 2 closed on 2026-12-19, and the version ladder
-(0.1 alpha to 1.0) is the working plan (see [Status](#status)). The latest public release,
-[`v0.9.3`], is a fix-forward patch over the immutable [`v0.9.2`], [`v0.9.1`] and [`v0.9.0`]
-releases: it fixes the two CI-only failures on the `v0.9.2` tag (the AccessKit acceptance-metric
-wait and the dash-shell apt staging step), plus a `gorca-fact-api` wall-clock slice flake exposed
-on main; it changes no runtime behaviour, schema, defaults or CLI. 0.9.2 fixed the `v0.9.1` tag
-source job's Cargo 1.99 `CARGO_NET_OFFLINE` boolean; 0.9.1 fixed the red 0.9.0 CI (container
-ownership/epoch and timing-sensitive tests) and split/parallelized CI/CD. 0.9.3 ships the same
-portable static Linux x86_64 release bundle with the daemon, the host-glibc braille helper
-sidecar, extensions, first-party plugin packages (Telegram Web and the system scopes data
-package), cue sounds, the settings app, the Shell helper and the installer, plus the five Debian
-packages, source package and unsigned apt staging (signed apt repository pending the owner key
-ceremony), on [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.9.3). 0.9.0 added the adaptive
-preview surfaces (all off by default, schema 12, no default key bindings): GRU experience model
-(`gorca.exp.v2`), experience map and full `Mode::Map`, `gorca.weights.v2`/`similarity.v4`,
-Louvain/structural grouped Related, `browse.gist` and advisory plugin hints; reversible GNOME
-screen-reader switch takeover; read-only Orca settings import; first-run onboarding, interactive
-tutorial, `gorca help` and `gorca doctor`; Debian packaging and apt staging; and the study
-protocol. No weights pack is bundled; the v2 candidate has identity attention `W`/zero `a` and
-stays local-only. RC evidence is PARTIAL (13 PASS / 5 PARTIAL / 0 FAIL); 0.9d4 (72 h soak and
-security/licence audit) is backlog, piuparts is unrun, GNOME Shell 49 is unverified, and
-`LICENSE-EXCEPTION` remains a draft. It
-is developed and tested on a single Debian 13 machine. Expect rough edges and settings and
-interfaces that can still change; backward compatibility with older formats and
-interfaces is not a goal. Braille output over BrlAPI/liblouis is implemented (ADR-0009); it is
-optional and needs the helper sidecar plus optional runtime libraries, and is validated on a
-virtual display so far.
+**Status: 0.10.0 early alpha release (quick-win batch "works out of the box everywhere").** Phase 2
+closed on 2026-12-19, and the version ladder (0.1 alpha to 1.0) is the working plan (see
+[Status](#status)). The latest public release, [`v0.10.0`], ships schema 13: implemented preview
+layers, plugins, virtual actions and synthetic structures are on by default with per-key `false`
+kill-switches and safe mode forcing experimental flags off (`learned_weights` stays off because no
+qualified weights pack is bundled), and the four presets bind quick-access chords. 0.10.0 adds
+universal representation coverage and a stale-while-rebuild field cache for native apps, the
+terminal and the desktop; all 38 remaining planned NVDA M7 quick-navigation/info commands plus
+`gorca.quit` (356 commands: 355 implemented / 1 planned `debug.explain_last` in release builds);
+Telegram Web selection, checkbox, menu and link fixes with a tightened decorative-control hide
+rule (pin `7f5de7e5…`); W-1 plugin Check state, browse list-item selection speech and
+`ActionClass` activation priority with W-0 measurements; and ADR-0040 (generic web activation
+event capability) as Proposed with the W-2/W-3 roadmap. The previous [`v0.9.3`] was a fix-forward
+patch over the immutable [`v0.9.2`], [`v0.9.1`] and [`v0.9.0`] releases; 0.9.0 added the adaptive
+preview surfaces (schema 12), reversible GNOME screen-reader switch takeover, read-only Orca
+settings import, first-run onboarding/tutorial/help/doctor, Debian packaging and apt staging, and
+the study protocol. The portable static Linux x86_64 release bundle carries the daemon, the
+host-glibc braille helper sidecar, extensions, first-party plugin packages (Telegram Web and the
+system scopes data package), cue sounds, the settings app, the Shell helper and the installer,
+plus the five Debian packages, source package and unsigned apt staging (signed apt repository
+pending the owner key ceremony), on
+[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.10.0). No qualified weights pack
+is bundled; the v2 candidate has identity attention `W`/zero `a` and stays local-only. RC evidence
+for 0.9.0 is PARTIAL (13 PASS / 5 PARTIAL / 0 FAIL); 0.9d4 (72 h soak and security/licence audit)
+is backlog, piuparts is unrun, GNOME Shell 49 is unverified, and `LICENSE-EXCEPTION` remains a
+draft. It is developed and tested on a single Debian 13 machine. Expect rough edges and settings
+and interfaces that can still change; backward compatibility with older formats and interfaces is
+not a goal. Braille output over BrlAPI/liblouis is implemented (ADR-0009); it is optional and
+needs the helper sidecar plus optional runtime libraries, and is validated on a virtual display so
+far.
 
+[`v0.10.0`]: https://github.com/Ravino/gorca/releases/tag/v0.10.0
 [`v0.9.3`]: https://github.com/Ravino/gorca/releases/tag/v0.9.3
 [`v0.9.2`]: https://github.com/Ravino/gorca/releases/tag/v0.9.2
 [`v0.9.1`]: https://github.com/Ravino/gorca/releases/tag/v0.9.1
@@ -161,14 +165,14 @@ the first closed alpha; the milestone ledger is in `docs/plan/phase-3.md` §1.1.
   synthetic structure). Unifying both on one ABI is still planned. An installed extension component
   built for 0.4.0 (for example `ext-vte`) is refused until `cargo xtask build-ext` rebuilds it for
   0.5.0.
-- Plugins (experimental, off by default): a WebAssembly Component Model plugin runtime
+- Plugins (on by default from schema 13): a WebAssembly Component Model plugin runtime
   (ADR-0026) that lets a plugin contribute facts about a web page or application, such as better
   names for chat rows, to the semantic model. Each plugin runs as its own actor with a bounded
   wait on the key path, under trust tiers, default-deny capabilities, fuel and wall-clock budgets,
   and strikes. First-party plugins are pinned by SHA-256 in the daemon. Third-party site-scoped
   plugins are supported: install a package, trust it with `gorca plugin install` / `gorca plugin
-  trust` (ADR-0031; the trust review shows the digested bytes), and it loads with `[plugins]
-  enabled = true`. Application-scoped plugins need the pinned first-party data package
+  trust` (ADR-0031; the trust review shows the digested bytes), and it loads with plugins enabled
+  (the default from schema 13; set `[plugins] enabled = false` to turn the runtime off). Application-scoped plugins need the pinned first-party data package
   `gorca.system-scopes` installed under `/usr/lib/gorca/addons/gorca.system-scopes`; third-party
   plugins never run in system scopes (Shell, authentication, gorca, terminals) and terminal
   credential entry remains deferred. The plugin SDK preview is `gorca plugin sdk --out DIR`,
@@ -295,34 +299,39 @@ the first closed alpha; the milestone ledger is in `docs/plan/phase-3.md` §1.1.
   daemon is static musl, a host-glibc `gorca-braille-helper` sidecar (`libexec/gorca/`) `dlopen`s
   `libbrlapi` and `liblouis`; if the helper or libraries are missing, braille reports Unavailable
   and the rest of gorca keeps working. See [`docs/user-guide/braille.md`](docs/user-guide/braille.md).
-- Representation preview (0.6.0, Block 5 / ADR-0036 accepted, off by default): schema 10
-  `[experimental]` `representation` unlocks `info.coverage`, the "Scope coverage" chooser
-  (`browse.coverage_list`) and `browse.coverage_alternative` (nearest covered alternative for
-  `Partial` nodes); `related` adds a RAM-only content-keyed hashed-ngram index and the "Related
-  here" chooser (`browse.related`). Exact integer field math, heuristic versioned tables,
-  no default bindings, safe mode off, restart required, privacy fail-closed, no persistence,
+- Representation preview (0.6.0, Block 5 / ADR-0036 accepted r1.3; on by default from schema 13
+  with `false` kill-switches): schema 10 `[experimental]` `representation` unlocks
+  `info.coverage`, the "Scope coverage" chooser (`browse.coverage_list`) and
+  `browse.coverage_alternative` (nearest covered alternative for `Partial` nodes); `related`
+  adds a RAM-only content-keyed hashed-ngram index and the "Related here" chooser
+  (`browse.related`). Coverage and the field cache cover native apps, terminal and desktop as
+  well as web documents; a compatible Ready field is served across a revision-only live mirror
+  bump while one coalesced background rebuild runs (stale-while-rebuild), and privacy/secret
+  marks drop cached entries immediately. Exact integer field math, heuristic versioned tables,
+  preset quick-access bindings, safe mode forces preview flags off, restart required, privacy fail-closed, no persistence,
   model, sidecar or network; `gorca debug field-export --fixture` writes deterministic text-free
   JSONL. Evidence is PARTIAL only on R-8 memory (logical 96 MiB store cap passes; measured RSS
   ~124.5 MiB with retention and the 50 000-node snapshot cap; related builds >800 ms at 30k–50k
   fail closed; R-9 scan is load-sensitive; Russian P@5 0.5733 under the accepted 0.55 floor).
   See [`docs/user-guide/representation.md`](docs/user-guide/representation.md).
-- Content backend preview (0.7.0, Block 0.7.0 / ADR-0037 accepted, off by default): schema 11
+- Content backend preview (0.7.0, Block 0.7.0 / ADR-0037 accepted; on by default from schema 13): schema 11
   `[experimental]` `semantic_graph` adds model-free multi-view content vectors (Text, Struct,
   text-free Layout, symbol-preserving Code; Ocr reserved), explicit-mask `fusion.v1`, calibrated
   `similarity.v2`, lazy content kNN, one-step enrichment, Related v2 in `browse.related` with
   inferred-view disclosure, warm content-view counts in `info.coverage`, fixture-only
   `gorca debug content-export` and `repr_*` content counters; `semantic_alternative` adds the
   separately scored `Uncovered` alternative (`ContentSimilar` or `StructuralRelated`). No new
-  commands, modes or default bindings; safe mode off, restart required, RAM only, no
-  model/network/persistence. Final gate run is PARTIAL only on CB-7 (allocation profiler and
+  commands or modes; preview flags on by default with `false` kill-switches; safe mode forces
+  them off, restart required, RAM only, no model/network/persistence. Final gate run is PARTIAL only on CB-7 (allocation profiler and
   repeated-rebuild soak unmeasured; store cap, flag-off zero, direct semantic-alt overlay and
   runtime index bytes pass), with v2-content-worker key→speech load and full GTK3/GTK4 daemon
   transcripts disclosed; `gorca ctl commands bind` validates command name and context. See
   [`docs/user-guide/content-backend.md`](docs/user-guide/content-backend.md).
 - Layers, experience, map and compute preview (0.8.0, Block 0.8.0 / ADR-0038 and ADR-0039
-  accepted, off by default): schema 12 `[experimental]` `experience`, `experience_heuristics`,
-  `experience_model`, `experience_map`, `learned_weights` and active `map_surface` (all off by
-  default, restart, safe-mode off, stamp-only 11→12 migration); new `gorca-layer` contracts,
+  accepted r2; on by default from schema 13 except `learned_weights`): schema 12 `[experimental]`
+  `experience`, `experience_heuristics`, `experience_model`, `experience_map`, `learned_weights`
+  and active `map_surface` (flag keys on by default with `false` kill-switches, `learned_weights`
+  stays false, restart, safe mode forces off, stamp-only 11→12 and 12→13 migrations); new `gorca-layer` contracts,
   `gorca-exp` integer `exp.heur.v1` heuristics and `gorca.exp.v1` checkpoints, `gorca-map`
   deterministic SOM with anchored updates; explicit commands `info.suggestions`, `browse.map`,
   `browse.experience_map` (reserved) and `experience.reset`; completed `gorca-cpu` f32/matrix
@@ -358,7 +367,8 @@ Planned, not done:
   virtual containers and virtual buttons (`[[vgroup]]` in manifest v3 or the WIT 0.11 `structure`
   interface), such as a "Chat header" that groups the avatar, title and status. The WebDoc-first
   implementation is in the model, bridge and translator, gated by `[plugins] synthetic` and
-  `report.synthetic_structure` (both off by default; the report toggle applies live); the
+  `report.synthetic_structure` (both on by default from schema 13; either set to `false` is the
+  kill-switch; the report toggle applies live); the
   Telegram Web manifest declares a chat-header group. Open: `explain` attribution, a guest-WASM
   group fixture, a live SN-TG1 fixture and safety metric numbers.
 - A plugin store, signing and plugin distribution beyond the CLI (ADR-0019, ADR-0031, ADR-0026);
@@ -488,8 +498,8 @@ target/release/gorca --help
   unit, `contrib/systemd/gorca-fallback.service`, starts Orca without `--replace` only after a
   crash loop (start limit hit). The units are not enabled at login; `gorca-toggle` toggles
   `gorca.service` with Super+Alt+G.
-- **Install (0.9.3):** download `gorca-0.9.3-linux-x86_64.tar.gz` and its `.sha256` from
-  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.9.3), verify the checksum,
+- **Install (0.10.0):** download `gorca-0.10.0-linux-x86_64.tar.gz` and its `.sha256` from
+  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.10.0), verify the checksum,
   extract the tarball and run `./install.sh --system` (preview with `--dry-run`, check with
   `--verify`) from the extracted directory; or build from source with `make release` and run
   `tools/install-dev.sh --system`. The installer puts the binary at `/usr/local/bin/gorca`, the
@@ -502,8 +512,9 @@ target/release/gorca --help
   `~/.local/share/gnome-shell/extensions/gorca-helper@gorca`, the udev rule (unless `--no-udev`)
   and the Super+Alt+G keybinding. It checks the settings Python runtime, never
   starts/stops/restarts gorca or Orca and never enables the units at login; restart a running
-  service yourself after upgrading. Plugins are experimental and off by default (a fresh profile
-  has no `[plugins]` section; add `[plugins] enabled = true` and restart gorca); the installer
+  service yourself after upgrading. Plugins are on by default from schema 13 (a fresh profile has
+  no `[plugins]` section and loads the installed first-party packages; set `[plugins] enabled =
+  false` and restart gorca to turn the runtime off); the installer
   installs and verifies the pinned first-party packages (`gorca.telegram-web` and the data-only
   `gorca.system-scopes`) and checks their digests against `plugins/pins.txt`. Braille is
   optional: install `libbrlapi0.8` (or `brltty`), `liblouis20` and `liblouis-data` if you use a

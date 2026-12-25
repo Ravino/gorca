@@ -1,7 +1,7 @@
-# CI/CD optimization and CI fixes (0.9.1, updated for 0.9.3)
+# CI/CD optimization and CI fixes (0.9.1, updated for 0.10.0)
 
-Status: 2026-12-24, implemented for `v0.9.1`; the 0.9.2 source-job fix and the 0.9.3
-tag-fix/timing results are recorded below. The published `v0.9.0`–`v0.9.2` tags, GitHub Releases
+Status: 2026-12-25, implemented for `v0.9.1`; the 0.9.2 source-job fix, the 0.9.3
+tag-fix/timing results and the 0.10.0 release are recorded below. The published `v0.9.0`–`v0.9.2` tags, GitHub Releases
 and assets remain immutable. This note records the pre-change timings from public Actions runs,
 the post-change job graph, the gates preserved, and the runner-minute trade-off. GitHub Actions
 figures are wall-clock durations from the public repository (`Ravino/gorca`, visibility
@@ -207,5 +207,5 @@ should drop the duplicated test matrix (for example run the all-CPU-disabled mod
 - 0.9.3: fixes above are on public main `ac9166a9`; tests verified locally (AccessKit targeted
   test, full `gorca-fact-api` runtime test file 26/26 and 50 repeats, apt staging step under
   bash in fresh `debian:trixie` container). Main run `51656080590` at `ac9166a9` is green.
-- Follow-up: record the full green `v0.9.3` tag job timings and runner-minutes when the tag
-  pipeline completes.
+- 0.9.3 tag run `51658844809` completed green (40m23s wall, 119.9 runner-min; source 145s, bundle 576s, Debian binary 2139s, lintian 60s, apt staging 39s, release 36s).
+- 0.10.0: no CI job-graph or workflow changes; main and tag runs are recorded in the release publication report.

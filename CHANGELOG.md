@@ -3,14 +3,113 @@
 All notable changes to gorca are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The workspace
-version in `Cargo.toml` is `0.9.3`; release bundles take their version from the release tag
+version in `Cargo.toml` is `0.10.0`; release bundles take their version from the release tag
 (see `docs/release/process.md`). The first public release is `0.1.0` (the first closed alpha:
 Phase 2 close-out, M11 hardening, the packaging slice and the public release preparation); the
-current release is `0.9.3`.
+current release is `0.10.0`.
 The entries below summarise the work since the project started on 2026-10-12. The detailed record
 is `docs/decisions.md`.
 
 ## [Unreleased]
+
+## [0.10.0] - 2026-12-25
+
+### Changes in 0.10.0
+
+Quick-win release "works out of the box everywhere". **0.10.0 is a feature release:** it adds
+configuration schema 13 (implemented preview layers, plugins, virtual actions and synthetic
+structures default on with kill-switches), universal representation coverage and cache for native
+apps/terminal/desktop, the remaining NVDA M7 quick-navigation/info commands, Telegram Web
+selection/checkbox/menu/link fixes, W-1 plugin/action/selection items and ADR-0040 Proposed. The
+published `v0.9.0`–`v0.9.3` tags, GitHub Releases and assets remain immutable.
+
+### Added
+
+- **Universal representation coverage and cache:** `info.coverage`, the "Scope coverage" chooser,
+  `browse.coverage_alternative` and related/summary commands cover every scope (native apps,
+  terminal and desktop, not only web documents). The field cache serves a compatible `Ready`
+  field across a revision-only live mirror bump while one coalesced background rebuild runs
+  (stale-while-rebuild); incompatibility, privacy/revocation epoch bumps, X-5/X-6/X-10 secret
+  marks and config loads drop cached entries and close choosers immediately. An open coverage
+  chooser refreshes at most once per stale state.
+- **Schema 13 defaults** (`schema = 13`): `experimental.representation`, `related`, `summaries`,
+  `map_surface`, `semantic_graph`, `semantic_alternative`, `experience`, `experience_heuristics`,
+  `experience_model`, `experience_map`, `plugins.enabled`, `plugins.synthetic`,
+  `vactions.enabled` and `report.synthetic_structure` default to `true`. Every key keeps a `false`
+  kill-switch, safe mode forces every `[experimental]` effective value off, and
+  `experimental.learned_weights` stays `false` because no qualified weights pack is bundled.
+  Schema 12 migrates to 13 as a stamp-only edit preserving comments, unknown keys and explicit
+  values (including explicit `false`).
+- **Default key bindings:** all four keyboard presets bind quick-access commands in focus,
+  browse and review (`gorca+alt+c` coverage, `gorca+alt+l` coverage chooser, `gorca+alt+a`
+  alternative, `gorca+alt+r` related, `gorca+alt+s` suggestions, `gorca+alt+e` experience map,
+  `gorca+alt+g` gist, `gorca+alt+n` notifications, `gorca+alt+h` command list, `gorca+alt+o`
+  onboarding, `gorca+alt+x` experience reset, `gorca+alt+shift+m` `map.open`,
+  `gorca+alt+shift+s` `map.source`; `gorca+alt+m` opens `browse.map` in browse/review), with
+  `map.exit` on `q`/`gorca+alt+shift+m` in `[keymap.map]`; preset tests check there are no
+  duplicate-chord conflicts.
+- **NVDA M7 quick navigation and info (all 38 planned commands):** heading levels 7–9, slider,
+  grouping, tab, figure, menu item, toggle button, progress bar, math, live region, last live
+  region, same/different style and reference quick navigation; `info.focus_shortcut`,
+  `info.link_destination`, `info.details`, `browse.refresh`, `browse.live_regions_toggle` and
+  `gorca.quit` (5 s confirmation window, disarmed by another command or key press). Command table
+  356: **355 implemented / 1 planned** (`debug.explain_last`, implemented in dev builds only).
+  `info.*` withholds secret-node name, state, description, value, link destination, shortcut,
+  position and details; `info.details` uses `has_details` and never speaks an unrelated
+  description; `browse.refresh` relatches `browse.enabled` from the focused app without an open
+  document.
+- **W-1 quick items:** plugin `Group::Check` maps codes to `Val::Check`; browse `ListItem`
+  selection speech (`selected`/`not selected`) from plugin `Select` facts;
+  `DocAction::Invoke(ActionClass)` resolves the real AT-SPI action index by priority
+  (`Action.GetName`, up to 8 names) and Click falls back to action 0 for non-`doDefault`/`none`
+  names (including Qt toggle/check/select/expand). W-0 real-event and Gecko geometry measurements
+  are recorded in `docs/reports/2026-12-25-rust-engineer-w1-quick.md`.
+- **Telegram Web plugin (pin `7f5de7e583dcf67fad02252c8a74e908c30148599cb9ef4bf819d42815426283`):**
+  decorative `.message-select-control` nodes are hidden only when role-less or non-interactive
+  with no action/focus (interactive roles are kept and empty-named native check/button controls
+  get the selection label); links without an accessible name are named from subtree text; the
+  message-menu virtual button targets the message row host; an unused selection toolbar is hidden
+  through the existence patch; selection state is exposed with a reachable select action.
+- **ADR-0040 Proposed:** generic web activation/event-dispatch capability (semantic intents,
+  activation ladder, Web Bridge W-2, exact-point pointer W-3, opt-in learned recipes W-4, two-key
+  per-origin consent, fail-closed privacy). Design only; no bridge code in 0.10.0.
+
+### Changed
+
+- ADR-0036 amended r1.3 (stale-while-rebuild cache and schema 13 default-on flags) and ADR-0039
+  r2 (default-on as-built note); earlier "off by default" statements are superseded in place.
+- Config reference defaults block regenerated and verified byte-equal to `gorca config
+  print-default` for schema 13; user guides, status, phase-3 and decisions updated to the
+  as-built schema 13 behaviour.
+- X-6/per-node secret marks now notify the app actor, bump the privacy epoch and drop cached
+  fields/choosers; the quick-batch reviewer re-check accepted the batch (all 6 must-fix findings
+  fixed, no blocker).
+
+### Fixed
+
+- Secret info leakage: `info.link_destination`/`info.focus_shortcut`/`info.details` and
+  where-am-i withhold secret metadata including record/web fallbacks; `gorca.quit` no longer
+  depends on the 500 ms multi-press window; `browse.refresh` no longer fails early with no open
+  document; AT-SPI action selection honours class priority and restores Click fallback;
+  stale-ready coverage chooser no longer retries/rewrites every 255 ms.
+- Telegram Web hide rule preserves real interactive controls and hides role-less decorative
+  nodes; selection checkbox/button naming and menu host targeting fixed.
+- Quick-batch reviewer re-check residual fixes: X-6 secret invalidation, ADR/decisions records,
+  and the Telegram hide rule.
+
+### Known residuals
+
+- Source-side `aria-details` target mapping is not wired yet: a real `aria-details` node with no
+  resolved target answers "details unavailable".
+- "Page refreshed" wording can apply to a non-web app with browse enabled.
+- Blind-user study deferred; no qualified weights pack bundled (`learned_weights` stays off);
+  attention training deferred; piuparts not run; owner apt key ceremony and signed `apt-repo`
+  publication pending; GNOME Shell 49 unverified; live takeover owner-only; 0.9d4 (72 h soak and
+  security/licence audit incl. legal `LICENSE-EXCEPTION` review) remains backlog and
+  `LICENSE-EXCEPTION` is DRAFT.
+- Non-blocking should-fixes left unchanged: `SemRole::SpinButton` missing `Cat::SLIDER`;
+  same-style scan cap 4096; multi-item line selection attachment; config dependency warnings on
+  default-on children; quit `try_send`/500 ms sleep; refresh/quit edge wording.
 
 ## [0.9.3] - 2026-12-24
 
@@ -454,7 +553,7 @@ Added
 - Evidence: `docs/reports/2026-12-23-{math-researcher-degtyar-070.md, reviewer-block070.md}`,
   `docs/reports/2026-12-23-test-engineer-block070-results/` (all run directories retained,
   including earlier failing/loaded runs), final gate run `gates-20261223T100330Z-u3BRYc`
-  (release, powersave, 16 CPUs, loadavg 2.407/2.862/3.188, head `e75a05dd`): CB-1..CB-6 and
+  (release, powersave, 16 CPUs, loadavg 2.407/2.862/3.188, head `73950e2c`): CB-1..CB-6 and
   CB-8..CB-10 PASS on fixtures; **CB-7 PARTIAL** (store cap/partial, flag-off zero, runtime index
   bytes and direct semantic-alt overlay 168 B/1 entry pass; allocation profiler for flag-off zero
   and snapshot-level repeated-rebuild soak unmeasured; RSS/VmHWM 48,504 KiB synthetic); CB-6
@@ -1766,6 +1865,7 @@ Phase 2 (daily-driver reader)
   loop on a vanished session bus).
 
 [Unreleased]: https://github.com/Ravino/gorca/commits/main
+[0.10.0]: https://github.com/Ravino/gorca/releases/tag/v0.10.0
 [0.9.1]: https://github.com/Ravino/gorca/releases/tag/v0.9.1
 [0.9.0]: https://github.com/Ravino/gorca/releases/tag/v0.9.0
 [0.8.1]: https://github.com/Ravino/gorca/releases/tag/v0.8.1

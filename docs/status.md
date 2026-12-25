@@ -1,53 +1,58 @@
 # gorca status and roadmap
 
-As of 2026-12-24, the latest public release is **0.9.3** (early alpha patch): a working screen
-reader for GNOME on Debian 13. **0.9.3** is a fix-forward patch over the immutable `v0.9.2`,
-`v0.9.1` and `v0.9.0` tags/releases/assets: it fixes the two CI-only failures on the `v0.9.2`
-tag (the AccessKit acceptance-metric wait and the dash-shell apt staging step) plus a
-`gorca-fact-api` slice-time flake exposed on main; no runtime, schema 12, default or CLI changes;
-see [`ci-optimization.md`](release/ci-optimization.md) and
-[`0.9.3-rc-notes.md`](release/0.9.3-rc-notes.md). The red `v0.9.0` CI (container ownership/epoch
-and timing-sensitive tests), the red `v0.9.1` tag source job and the red `v0.9.2` tag
-testkit/apt-shell jobs are all explained there. Block 0.9.0 is released as `v0.9.0` (0.9a–0.9c adaptive model/map/
-weights previews, 0.9d0 fixes, 0.9d1 Debian packages and apt repository tooling, 0.9d2 GNOME
-switch takeover and read-only Orca import, 0.9d3 onboarding/tutorial/help/doctor and docs, 0.9d5
-study protocol; ADR-0012/0020 Accepted r2). Final RC evidence run
-`rc-gates-20261224T152230Z-reUT6s` is **PARTIAL**: 18 gates, 13 PASS / 5 PARTIAL (LC-G4, LC-G7,
-LC-G8, LC-G9, STUDY-PROTOCOL) / 0 FAIL; unmeasured suggestion-query p99 and checkpoint
-reader-stall, local-only v2 pack (not bundled; attention identity `W`/zero `a`), no SIGSTOP/
-kill injection, no learned-v2 per-result explain, and the study protocol is a draft are
-disclosed. By the owner decision of 2026-12-24, **0.9d4 (72 h soak + security/licence audit incl.
-legal `LICENSE-EXCEPTION` review) is moved to the backlog and excluded from 0.9.0**; no
-soak/audit claim is made and `LICENSE-EXCEPTION` remains DRAFT. piuparts has not been run
-(documented limitation), the owner apt signing key ceremony and signed apt publication are
-pending (unsigned `.deb`s/apt staging are release assets), GNOME Shell 49 is unverified, and
-live takeover remains an owner-only action. See
+As of 2026-12-25, the latest public release is **0.10.0** (early alpha, quick-win batch "works out
+of the box everywhere"): a working screen reader for GNOME on Debian 13. 0.10.0 adds:
+
+- universal representation coverage and a stale-while-rebuild field cache for native apps,
+  terminal and desktop scopes (not only web documents), with one coalesced background rebuild and
+  immediate drops on privacy/secret marks;
+- schema 13 defaults-on for the implemented preview layers, plugins, virtual actions and
+  synthetic structures; every one keeps a per-key `false` kill-switch, safe mode forces
+  experimental flags off, `experimental.learned_weights` stays off (no qualified pack bundled),
+  and all four presets bind quick-access chords (`docs/config-reference.md`);
+- the remaining NVDA M7 quick-navigation and info commands (heading levels 7–9, slider, grouping,
+  tab, figure, menu item, toggle button, progress bar, math, live region/last live region,
+  same/different style, reference; `info.focus_shortcut`, `info.link_destination`,
+  `info.details`, `browse.refresh`, `browse.live_regions_toggle`, `gorca.quit` with a 5 s
+  confirmation window): command table 356, **355 implemented / 1 planned** (`debug.explain_last`,
+  implemented in dev builds only);
+- Telegram Web plugin selection/checkbox/menu/link fixes and a tightened decorative-control hide
+  rule (pin `7f5de7e5…`);
+- W-1 quick items: plugin `Check` state, browse `ListItem` selection speech, `ActionClass`
+  priority and Click activation fallback; W-0 real-event and Gecko geometry measurements; and
+  ADR-0040 (generic web activation event capability) as Proposed with the W-2/W-3 roadmap.
+
+The reviewer re-check accepted the batch: all 6 must-fix findings fixed, no blocker. Residuals
+disclosed: source-side `aria-details` target mapping is not wired yet (real `aria-details` with no
+resolved target answers "details unavailable"), "page refreshed" wording can apply to a non-web
+app with browse enabled, the blind-user study is still deferred, no qualified weights pack is
+bundled, piuparts has not been run, the owner apt key ceremony and signed apt publication are
+pending, GNOME Shell 49 is unverified, live takeover remains owner-only, and 0.9d4 (72 h soak and
+security/licence audit incl. legal `LICENSE-EXCEPTION` review) stays in the backlog.
+
+The previous **0.9.3** patch (2026-12-24) was a fix-forward release over the immutable `v0.9.2`,
+`v0.9.1` and `v0.9.0` tags/releases/assets (AccessKit acceptance-metric wait, dash-shell apt
+staging step, `gorca-fact-api` slice-time flake); 0.9.0 was the release candidate (0.9a–0.9c
+adaptive previews, 0.9d0 fixes, 0.9d1 Debian packages and apt tooling, 0.9d2 takeover and
+read-only Orca import, 0.9d3 onboarding/tutorial/help/doctor, 0.9d5 study protocol). Block 0.7.0
+(model-free content backend preview, ADR-0037) and Block 0.8.0 (layered contracts, compute-layer
+completion, local experience heuristics, content map, own weights pack, schema 12; ADR-0038 and
+ADR-0039) are described below. Final RC evidence for 0.9.0 run `rc-gates-20261224T152230Z-reUT6s`
+is **PARTIAL**: 18 gates, 13 PASS / 5 PARTIAL (LC-G4, LC-G7, LC-G8, LC-G9, STUDY-PROTOCOL) /
+0 FAIL; unmeasured suggestion-query p99 and checkpoint reader-stall, local-only v2 pack (not
+bundled; attention identity `W`/zero `a`), no SIGSTOP/kill injection, no learned-v2 per-result
+explain, and the study protocol is a draft are disclosed. 0.9d4 is backlog and no soak/audit claim
+is made; `LICENSE-EXCEPTION` remains DRAFT. See
 [`docs/plan/checklists/0.9.0.md`](plan/checklists/0.9.0.md) and
-[`docs/plan/study-protocol.md`](plan/study-protocol.md). Block 0.7.0 (model-free content backend preview, ADR-0037, Accepted r2) is
-implemented and released in 0.7.0 (0.7a–0.7c, 0.7e, including the must-fix round and reviewer
-re-check); CB-7 remains partial with its conditions disclosed. Block 0.8.0 (layered contracts,
-compute-layer completion, local experience heuristics, content map, own weights pack, schema 12;
-ADR-0038 and ADR-0039 Accepted r1) is **implemented and released in 0.8.0** (0.8a–0.8f, 0.8g
-docs); reviewer re-check is complete (must-fix M1/M3/M4/M5/M6 fixed, M2/M7 resolved in release
-staging; R2-1 fixed, R2-2 disclosed) and final evidence `gates-20261223T184002Z-TAZPkX` is
-**PARTIAL** (LC-G1/G2/G3/G10, CD-T1/T2/T8, SCHEMA-12, N2, X5-X6-X10, COUNTERS-HEALTH pass;
-LC-G4..G9, CD-B1/bench, nested CB-7 partial; CD-P open; LC-G7 held-out quality gate not met for
-the bundled weights pack, which is non-qualified and must not ship/enable in production;
-portable CB-6 100k p99 21.06 ms > 20 ms limit disclosed, isolated rerun 13.49 ms pass; preview
-flags off by default). **0.8.1** is a fix-forward patch for 0.8.0: it ships the CI fixes already
-on `main` (CPU matrix job toolchain components/pre-requisites and test isolation for the
-`gorca-exp` checkpoint injection and `s4_chooser` native/WASM race) so tag CI is green, and adds
-the real-app corpus collection and `train_weights_v2.py` pipeline with its report and sanitized
-sample fixture; a locally trained candidate own pack (`gorca-own-weights-real-v1`, 14/14 strict
-held-out checks on its own synthetic real-app corpus) is opt-in and not bundled, and no
-runtime/default changes. The latest public release,
-`v0.9.3`, is available from
-[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.9.3) as a portable static Linux
+[`docs/plan/study-protocol.md`](plan/study-protocol.md). 0.8.1 added the real-app corpus pipeline
+and a local-only opt-in candidate pack (`gorca-own-weights-real-v1`, not bundled). The latest
+public release, `v0.10.0`, is available from
+[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.10.0) as a portable static Linux
 x86_64 bundle (daemon, host-glibc braille helper sidecar, extensions, first-party plugin
 packages, cue sounds, settings app, Shell helper and installer), together with the five Debian
-packages, source package, `.buildinfo` and unsigned apt staging. `v0.9.0`–`v0.9.2` assets remain
-published and unchanged. The apt repository is not live
-yet: signed publication awaits the owner key ceremony. 0.8.1 packages are not published.
+packages, source package, `.buildinfo` and unsigned apt staging. `v0.9.0`–`v0.9.3` assets remain
+published and unchanged. The apt repository is not live yet: signed publication awaits the
+owner key ceremony. 0.8.1 packages are not published.
 
 This page is the user-facing feature board: what works today, what is known to be rough, and how
 the remaining work is grouped into release blocks. Detailed engineering records live in
@@ -59,14 +64,14 @@ the remaining work is grouped into release blocks. Detailed engineering records 
   opening gorca, takeover, Orca import, key-map basics, braille helper) and the
   [command reference](user-guide/commands.md).
 - Install and verify: follow [`docs/user-guide/install.md`](user-guide/install.md). The portable
-  0.9.3 distribution is a plain binary at `/usr/local/bin/gorca`; the installer also installs
+  0.10.0 distribution is a plain binary at `/usr/local/bin/gorca`; the installer also installs
   the host-glibc braille helper at `/usr/local/libexec/gorca/gorca-braille-helper` and verifies
   the pinned first-party plugin packages under `/usr/lib/gorca/addons`. Download
-  `gorca-0.9.3-linux-x86_64.tar.gz` and its `.sha256` from
-  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.9.3), verify the checksum,
+  `gorca-0.10.0-linux-x86_64.tar.gz` and its `.sha256` from
+  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.10.0), verify the checksum,
   extract it and run `./install.sh --system` (preview with `--dry-run`, check with `--verify`);
   from a source checkout, `make release` then `tools/install-dev.sh --system` does the same. The
-  0.9.3 release also attaches the five `.deb` packages and unsigned apt staging; the signed apt
+  0.10.0 release also attaches the five `.deb` packages and unsigned apt staging; the signed apt
   repository is not live until the owner key ceremony and `apt-repo` publication, so install
   `.deb`s from the release assets or wait for the signed repository.
 - Braille is optional. It needs a running BrlAPI server with a display (usually `brltty`) and the
@@ -86,9 +91,11 @@ the remaining work is grouped into release blocks. Detailed engineering records 
   `org.gorca.Settings.desktop`. The installer prints the exact rule for your installation. Without
   the helper, screen access, mouse emulation, settings activation and virtual clipboard are
   unavailable.
-- Plugins are experimental and off by default: a fresh profile has no `[plugins]` section, so
-  add `[plugins] enabled = true` to `gorca.toml` (and restart gorca) to load even the installed
-  pinned first-party packages; the install guide covers them and the optional identity helper.
+- Plugins are on by default from schema 13: a fresh profile loads the installed pinned
+  first-party packages; third-party packages still need an explicit trust record. Set
+  `[plugins] enabled = false` (or `[vactions] enabled = false` / `[report] synthetic_structure =
+  false`) and restart gorca to turn them off or off individually; the install guide covers them
+  and the optional identity helper.
 
 ## What works today
 
@@ -117,6 +124,15 @@ the remaining work is grouped into release blocks. Detailed engineering records 
   F3/Shift+F3, history) and over review content; elements list over the page; virtual selection and
   copy through a bounded clipboard queue (needs the helper `clipboard` capability); clipboard
   reads are treated as sensitive.
+- **NVDA M7 quick navigation and info (all 38 planned M7 commands, 0.10.0):** heading levels 7–9,
+  slider, grouping, tab, figure, menu item, toggle button, progress bar, math, live region, last
+  live region, same/different style and reference quick navigation; `info.focus_shortcut`,
+  `info.link_destination`, `info.details`, `browse.refresh`, `browse.live_regions_toggle` and
+  `gorca.quit` (5 s confirmation window). The command table is 356 commands: 355 implemented and
+  1 planned in release builds (`debug.explain_last` is implemented in dev builds only). Secret
+  nodes withhold name, state, description, value, link destination, shortcut, position and
+  details. Residual: source-side `aria-details` target text mapping is not resolved yet, so a
+  node with details but no resolved target answers "details unavailable".
 
 ### Braille
 
@@ -191,55 +207,67 @@ the remaining work is grouped into release blocks. Detailed engineering records 
 
 - **Extensions:** a WebAssembly extension host runs the GNOME Shell and terminal policies as
   components built against the extension interface (version 0.5.0).
-- **Plugins (experimental, off by default):** a WebAssembly Component Model plugin host with
+- **Plugins (on by default from schema 13):** a WebAssembly Component Model plugin host with
   trust tiers, default-deny capabilities, budgets, strikes and a scheduler. The first first-party
   plugin, **Telegram Web**, names chat rows, structures an open chat in Firefox and Chromium,
   exposes the message menu as a non-primary virtual button after the message content, marks
   replies/quotes as blockquotes with a jump action, names the selection toolbar and menus,
   offers a selection-toggle action and live count status in selection mode,
   exposes selection state and the chat profile region, labels unnamed transcribe buttons and
-  fixes virtual-action target joining and Gecko text-extents fallback. Third-party site-scoped and
+  fixes virtual-action target joining and Gecko text-extents fallback. Since 0.10.0 the plugin
+  also names links from their subtree text, targets the message row host for the message-menu
+  virtual button, hides decorative `.message-select-control` nodes while keeping real interactive
+  controls, labels empty-named native check/button controls, and hides an unused selection toolbar
+  through the existence patch (pin `7f5de7e5…`). Third-party site-scoped and
   application-scoped plugins can be installed and trusted from the CLI; the plugin SDK preview
   (`gorca plugin sdk`, `new`, `build`, `docs/guide/writing-a-plugin.md`) builds standalone
   packages, application scopes use the pinned `gorca.system-scopes` data package, schema 7 adds
   `report.addon_*` add-on notices, and a plugin store/signing remain Phase 4. On a fresh profile
-  there is no `[plugins]` section; add `[plugins] enabled = true` and restart gorca to load the
-  installed packages.
-- **0.9.0 preview additions (released in 0.9.0, off by default):** GRU experience
-  model (`gorca.exp.v2`, replay/validation/rollback), experience map + full `Mode::Map` with
-  `map.*` commands and `map.source`, `gorca.weights.v2` format (`learned.v2`/`similarity.v4`;
-  attention identity/zero, attention training deferred), deterministic Louvain/structural
-  grouped Related, `browse.gist` extractive summaries, advisory plugin hints with provenance and
-  retraction; no weights pack bundled; all previews remain opt-in (see
-  [adaptive-layers](user-guide/adaptive-layers.md)).
-- **Previews:** synthetic structure (plugin-declared virtual containers and buttons, off by
-  default); virtual actions (partial: `gorca+Shift+A` action menu, primary actions, Telegram
+  the installed first-party packages load by default; `[plugins] enabled = false` restarts with
+  plugins off while the third-party trust rules stay unchanged.
+- **0.9.0 preview additions (on by default from schema 13):** GRU experience model
+  (`gorca.exp.v2`, replay/validation/rollback), experience map + full `Mode::Map` with `map.*`
+  commands and `map.source`, `gorca.weights.v2` format (`learned.v2`/`similarity.v4`; attention
+  identity/zero, attention training deferred), deterministic Louvain/structural grouped Related,
+  `browse.gist` extractive summaries, advisory plugin hints with provenance and retraction. The
+  implemented preview keys default to `true` with per-key `false` kill-switches and safe mode
+  forces them off; `experimental.learned_weights` stays off because no qualified weights pack is
+  bundled (see [adaptive-layers](user-guide/adaptive-layers.md)).
+- **Previews (on by default from schema 13 with `false` kill-switches):** synthetic structure
+  (plugin-declared virtual containers and buttons); virtual actions (partial: `gorca+Shift+A` action menu, primary actions, Telegram
   "Message menu" and "Reply", virtual buttons as browse/elements/object-navigation stops, popup
   follow/return with `ActionOrigin` and pointer `at`/`outside` geometry; key injection,
   `aria-actions`, connector menu merging, `actions.perform` and the chooser-based action menu
-  remain); read-only graph seams and `gorca debug graph-export` (CLI preview on a fixture source,
+  remain; W-1 adds plugin `Check` state, browse list-item selection speech and `ActionClass`
+  priority with Click activation fallback); read-only graph seams and `gorca debug graph-export` (CLI preview on a fixture source,
   not yet a live source); fact-source runtime (wired into core/daemon in 0.2.0, with per-writer
   `FactRuntime` scopes, epochs/TTL/revocation/quarantine/release, plugin S4 admission and daemon
   `fact_grant`/safe-mode mapping; no live browser-bus fact source yet).
-- **Representation preview (released in 0.6.0, off by default):** schema 10 `[experimental]`
-  `representation` unlocks `info.coverage`, the "Scope coverage" chooser and
-  `browse.coverage_alternative`; `related` adds the RAM-only content-keyed related index and
-  `browse.related`. The field math is exact integer fixed-point over a text-free graph snapshot,
+- **Representation preview (released in 0.6.0; on by default from schema 13):** schema 10
+  `[experimental]` `representation` unlocks `info.coverage`, the "Scope coverage" chooser and
+  `browse.coverage_alternative` across every scope (native apps, terminal and desktop, not only
+  web documents); `related` adds the RAM-only content-keyed related index and
+  `browse.related`. Since 0.10.0 a compatible Ready field is served across a revision-only live
+  mirror bump while one coalesced background rebuild runs (stale-while-rebuild); epoch/revocation
+  bumps and X-5/X-6/X-10 secret marks drop entries and close choosers immediately, and an open
+  chooser refreshes at most once per stale state. All four presets bind the quick-access preview commands in focus, browse and
+  review (`gorca+alt+c` coverage, `gorca+alt+l` coverage chooser, `gorca+alt+a` alternative,
+  `gorca+alt+r` related, `gorca+alt+g` gist, `gorca+alt+m` content map in browse/review). The field math is exact integer fixed-point over a text-free graph snapshot,
   with corrected fixed-denominator coverage, heuristic requirement/weight tables and a
   diagnostic-only channel optimisation. Related vectors are deterministic hashed n-grams with
   HMAC-SHA-256 session keys, RAM-only (96 MiB logical store accounting), no persistence, model,
-  sidecar or network; sources and secret content fail closed. No default key bindings, no
-  automatic announcements, no channel toggles; safe mode forces it off and changes need a
-  restart. `browse.gist` (extractive gist) is implemented in 0.9.0 and `experimental.map_surface`
+  sidecar or network; sources and secret content fail closed. No automatic announcements or
+  channel toggles; setting `experimental.representation = false` (or `related`, etc.) is the
+  kill-switch, safe mode forces it off, and changes need a restart. `browse.gist` (extractive gist) is implemented in 0.9.0 and `experimental.map_surface`
   is active from schema 12 (content map; full `Mode::Map` in 0.9.0). Preview gate measured on
   the ru+en fixture corpus: hashed MRR@10 0.9477 and P@5 0.6267 vs lexical 0.8684/0.5533
   (Russian P@5 0.5733 under the 0.55 regression floor and below the 0.60 target, an accepted
   preview risk). `gorca debug field-export` is fixture-only in 0.6.0. See the
   [representation guide](user-guide/representation.md) and the
   [acceptance checklist](plan/checklists/representation.md). ADR-0036 is Accepted (r1.2) with
-  as-built notes and accepted conditions in §12; the blind-user study and default-on are
-  deferred.
-- **Content backend preview (released in 0.7.0, off by default):** schema 11 adds
+  as-built notes and accepted conditions in §12; the preview is on by default from schema 13 and
+  the blind-user study is still deferred.
+- **Content backend preview (released in 0.7.0; on by default from schema 13):** schema 11 adds
   `experimental.semantic_graph` and
   `experimental.semantic_alternative` (Base privacy keys, restart, safe mode off, stamp-only
   10→11 migration, config-check warnings for missing parents). The pure `gorca-content` crate
@@ -270,17 +298,16 @@ the remaining work is grouped into release blocks. Detailed engineering records 
   A/B is the 0.6 v1-background test (Δp99 0.027 ms), CB-8 full GTK daemon partial. See the
   [content backend guide](user-guide/content-backend.md) and
   [checklist](plan/checklists/content-backend.md).
-- **Layers, experience, map and weights preview (released in 0.8.0, off by default):** schema 12 adds `[experimental]` keys `experience`, `experience_heuristics`,
-  `experience_model`, `experience_map` and `learned_weights`, and makes the reserved
-  `map_surface` key active for the content map (effective only with `representation` and
-  `semantic_graph`). New pure crates `gorca-layer` (typed Fact/Intent/Feedback/Output envelopes,
+- **Layers, experience, map and weights preview (released in 0.8.0; on by default from schema 13 except `learned_weights`):** schema 12 adds `[experimental]` keys `experience`, `experience_heuristics`,
+  `experience_model`, `experience_map` and `learned_weights`, and activates the `map_surface`
+  key for the content map (effective only with `representation` and `semantic_graph`). New pure crates `gorca-layer` (typed Fact/Intent/Feedback/Output envelopes,
   L0–L7 DAG, layer descriptors/states/degrade codes, truth separation, augmentation groups),
   `gorca-exp` (deterministic integer `exp.heur.v1` heuristics and `gorca.exp.v1` checkpoint codec)
   and `gorca-map` (deterministic batch SOM with anchored/hysteresis updates). Explicit commands
   `info.suggestions` (baseline or adaptively ordered context navigation commands, Enter runs the
   validated command), `browse.map` (content-map cell chooser with live labels, filter/paging and
   JumpTo, explicit fallback to the elements list), `experience.reset` (scope/all confirmation)
-  and reserved `browse.experience_map`; six `report.*` toggles; local text-free events only on
+  and `browse.experience_map`; six `report.*` toggles; local text-free events only on
   eligible explicit navigation, integer codes only, excluded secret/private/sensitive/terminal/
   editable contexts, HMAC scope key, `0600`/`0700` state files with atomic write and `.exp.1`
   rollback, reset and fail-closed corrupt/newer checkpoints. Own weights pack `gorca.weights.v1`
@@ -391,7 +418,7 @@ the remaining work is grouped into release blocks. Detailed engineering records 
 - The live graph export source and a live browser-bus fact source are not active yet (the core
   fact runtime is wired, but no live source is registered); the combined M-14 admission p99 budget
   under a loaded host is still open, and a full daemon hit-test round trip is still pending.
-- Representation preview (released in 0.6.0, off by default): requirement/weight tables are
+- Representation preview (released in 0.6.0; on by default from schema 13): requirement/weight tables are
   heuristic and uncalibrated; related vectors are lexical hashed n-grams (aggregate quality
   gate passes at MRR@10 0.9477 / P@5 0.6267; Russian P@5 0.5733 is under the accepted per-language
   floor 0.55 and below the 0.60 target, English 0.6800); candidates are exact blocks with no
@@ -409,7 +436,7 @@ the remaining work is grouped into release blocks. Detailed engineering records 
   remain manual/not-externally-measured; `gorca debug field-export` and `browse.gist` are
   fixture-only/planned; there is no blind-user study yet and default-on is not planned for
   0.6.0. See [`docs/user-guide/representation.md`](user-guide/representation.md).
-- Layers/experience/map/weights preview (released in 0.8.0, off by default): final evidence is
+- Layers/experience/map/weights preview (released in 0.8.0; on by default from schema 13 except `learned_weights`): final evidence is
   recorded (`gates-20261223T184002Z-TAZPkX`, overall PARTIAL) and reviewer re-check is complete;
   the block shipped as an opt-in preview. The heuristic policy
   is simple fixed-integer `exp.heur.v1` (weights 4/2/3/2, bounded tables), only the global scope
@@ -445,7 +472,7 @@ the remaining work is grouped into release blocks. Detailed engineering records 
   state names in counters; there is no `gorca doctor`). Plugin navigation-hint runtime and
   grouped Related are 0.8.1/0.9 items. See
   [`docs/user-guide/adaptive-layers.md`](user-guide/adaptive-layers.md).
-- Content backend preview (released in 0.7.0, off by default): the same lexical hashed
+- Content backend preview (released in 0.7.0; on by default from schema 13): the same lexical hashed
   vectors apply to all four views (no semantic model; learned sidecar deferred to 0.8.0);
   non-text similarity thresholds (struct/layout/code/fusion at 0.90) were calibrated on
   synthetic fixtures; Related v2 stays one flat list (structural section grouping, Louvain/SOM,
@@ -474,8 +501,8 @@ the remaining work is grouped into release blocks. Detailed engineering records 
 - Braille is optional and depends on runtime packages the installer does not install:
   `libbrlapi0.8` (or `brltty`), `liblouis20` and `liblouis-data`. Without the helper or these
   libraries braille reports Unavailable; speech and the rest of gorca are unaffected.
-- Distribution status: `v0.9.3`, `v0.9.2`, `v0.9.1`, `v0.9.0` (and `v0.8.1`/`v0.8.0`/`v0.7.0`/`v0.6.0`/`v0.5.1`/`v0.5.0`/`v0.4.2`/`v0.4.0`/`v0.4.1` and older) are public source and binary releases on
-  GitHub Releases; 0.9.1–0.9.3 are fix-forward patches over immutable earlier releases, and all include Debian packages, a source package and unsigned apt staging as
+- Distribution status: `v0.10.0`, `v0.9.3`, `v0.9.2`, `v0.9.1`, `v0.9.0` (and `v0.8.1`/`v0.8.0`/`v0.7.0`/`v0.6.0`/`v0.5.1`/`v0.5.0`/`v0.4.2`/`v0.4.0`/`v0.4.1` and older) are public source and binary releases on
+  GitHub Releases; 0.9.1–0.9.3 are fix-forward patches over immutable earlier releases, 0.10.0 is the quick-win feature batch, and all include Debian packages, a source package and unsigned apt staging as
   release assets, while the signed apt repository is not published yet (owner key ceremony
   pending). piuparts has not been run; GNOME Shell 49 is unverified. Settings, file formats and interfaces can still change.
 
@@ -500,6 +527,7 @@ start from what is actually left.
 | **0.7** (released as `v0.7.0`) | Block 0.7.0: Content backend (preview) | Model-free deterministic content similarity on top of the presentation field | Released as a research preview, off by default (0.7a–0.7c, 0.7e). Schema 11 `experimental.semantic_graph` (multi-view Text/Struct/Layout/Code views, mask-aware `fusion.v1`, calibrated `similarity.v2` with mask-ceiling fused threshold, lazy content kNN and one-step enrichment, Related v2 with inference disclosure and degraded queries, warm content-view counts in `info.coverage`) and `experimental.semantic_alternative` (separately scored `Uncovered` alternative: `ContentSimilar` or `StructuralRelated`, distinct wording, never `psi`). Pure `gorca-content` crate, Python reference/goldens, fixture-only `gorca debug content-export`, new `repr_*` content counters, folded `gorca ctl commands bind` command/context validation and guide example fix; off by default, safe mode off, restart, stamp-only 10→11 migration, no new commands/default bindings/modes, no model/network/persistence. ADR-0037 Accepted (r2) after the must-fix round; reviewer re-check cleared all seven must-fix findings. Final gate run `gates-20261223T100330Z-u3BRYc` PARTIAL: CB-1..CB-6 and CB-8..CB-10 pass on fixtures; CB-7 partial (allocation profiler/repeated-rebuild soak unmeasured; direct semantic-alt overlay 168 B/1 entry and RSS/VmHWM 48,504 KiB pass), CB-6 key→speech Δp99 0.027 ms under v1 Related background builds, CB-8 full GTK daemon partial. Calibration `similarity.v2`: text 0.30 (`19661`), struct/layout/code/fusion 0.90 (`58982`), `kmax = 16`; Related v2 60-query corpus MRR@10 0.9477 / P@5 0.6267 (ru P@5 0.5733). Grounded grouping/2-hop content/learned sidecar deferred (0.8.0 conditional). See the [content backend guide](user-guide/content-backend.md) and [checklist](plan/checklists/content-backend.md). |
 | **0.8** (released as `v0.8.0`) | Block 0.8.0: Layered contracts, compute completion, adaptive experience and map preview | One contract pipeline for all channels, local target experience heuristics, a content map and optional own weights, with faster compute | Implemented and released in 0.8.0 (2026-12-23); slices 0.8a–0.8f, 0.8g docs synced; must-fix round done; reviewer re-check completed (M1/M3/M4/M5/M6 fixed, M2/M7 resolved in release staging; R2-1 fixed, R2-2 disclosed). Schema 12 `[experimental]` (`experience`, `experience_heuristics`, `experience_model`, `experience_map`, `learned_weights`; active `map_surface`), all off by default/restart/safe-mode off/stamp-only 11→12 migration; `gorca-layer` contracts/envelopes/L0–L7 DAG/states/degrade codes/truth separation/augmentation groups; `gorca-exp` `exp.heur.v1` + `gorca.exp.v1` checkpoint codec; `gorca-map` SOM + anchored update; core experience/map workers; commands `info.suggestions`, `browse.map`, `browse.experience_map` (reserved), `experience.reset` and six `report.*` toggles; en/ru; `exp_*`/`map_*`/`exp_layer_*`/`repr_weights_*` counters; `gorca.weights.v1` codec/verifier, deterministic Python pipeline, synthetic fixture pack, learned operators and `similarity.v3` with closed-form fallback; `gorca weights verify --weights-pack=PATH`; completed `gorca-cpu` f32/matrix kernels, deterministic elementary functions, exact-preserving screening, x86 tiers + NEON code, `xtask` rule 18, CI matrix and manual SDE/qemu jobs. Final evidence run `gates-20261223T184002Z-TAZPkX` (release, `powersave`, load ~4.8–6.1, 0 failed steps) is PARTIAL: PASS LC-G1/G2/G3/G10, CD-T1/T2/T8, SCHEMA-12, N2, X5-X6-X10, COUNTERS-HEALTH; PARTIAL LC-G4 (key→speech Δ0.014 ms; suggestion query/checkpoint stall unmeasured), LC-G5, LC-G6, LC-G7 (held-out quality gate not met: bundled pack `pack_gate_qualified = false`, held-out degraded MRR@10 delta mean −0.01111 CI [−0.03196, +0.00974] n=12; must not ship/enable in production), LC-G8, LC-G9, CD-B1/bench, nested CB-7; CD-P open. D=512 SOM build 2k p95 58.75 ms / 10k 363.13 ms, update 8.20/43.64 ms, `trust@10` 0.9700, predict p99 0.109 µs, checkpoint 168 B `0600`/`0700`, canary 0; CPU host vs `GORCA_CPU_DISABLE=all` fused 10k 0.670/1.261 ms (earlier 0.640/1.226 and 0.913/1.769; 0.8b2 0.954/1.628), 100k 9.375/12.762 ms, semantic alt 10k 0.700/1.269 ms; portable CB-6 fused 100k p99 21.06 ms > 20 ms limit disclosed (host 10.35 ms pass; isolated rerun 13.49 ms pass). Released in 0.8.0. Deferred: GRU/`gorca.exp.v2`, experience map/`Mode::Map`, plugin hint runtime, grouped Related, encryption. See the [adaptive layers guide](user-guide/adaptive-layers.md) and [checklist](plan/checklists/adaptive-layers.md); ADR-0038/0039 Accepted (r1). Patch **0.8.1** (2026-12-24) is a fix-forward release: green tag CI (CPU job toolchain components and test isolation) plus the real-app corpus training pipeline/report and an opt-in, unbundled candidate weights pack; runtime defaults and schema 12 are unchanged. |
 | **0.9** (released as `v0.9.0`; patches `v0.9.1`, `v0.9.2`, `v0.9.3`) | Block 0.9.0: release candidate | An installable, supported product for a wider closed cohort | Released 2026-12-24 (0.9a–0.9c adaptive previews off by default, 0.9d0 fixes, 0.9d1 Debian packages/apt tooling, 0.9d2 takeover/read-only Orca import, 0.9d3 onboarding/tutorial/help/doctor and docs, 0.9d5 study protocol). Patch `v0.9.1` (2026-12-24) fixes the 0.9.0 tag's Debian source CI checkout/epoch and timing-sensitive CI tests (visible SKIP for debug predict latency, CI-relaxed functional worker waits) and splits/parallelizes CI/CD; `v0.9.0` tag/release/assets stay immutable; no runtime/schema/default/CLI changes. Patch `v0.9.2` (2026-12-24) fixes the Cargo 1.99 offline boolean in source-package vendoring (`GORCA_VENDOR_OFFLINE` normalized, default false; Debian defaults true), which was the only red job on the `v0.9.1` tag; `v0.9.0`/`v0.9.1` assets stay immutable; no runtime/schema/default/CLI changes. Patch `v0.9.3` (2026-12-24) fixes the two CI-only failures on the `v0.9.2` tag (AccessKit acceptance-metric wait; apt-repo container `shell: bash`) and the `gorca-fact-api` slice-time test flake exposed on main; `v0.9.0`–`v0.9.2` assets stay immutable; no runtime/schema/default/CLI changes. Schema 12; no global default bindings (map-mode defaults only in `[keymap.map]` while `Mode::Map` is active); command table 356 (317 implemented/39 planned). RC evidence `rc-gates-20261224T152230Z-reUT6s` PARTIAL (13 PASS / 5 PARTIAL / 0 FAIL): LC-G4/G7/G8/G9/STUDY-PROTOCOL partial as disclosed. Debian `.deb`s/source package/unsigned apt staging attached to the release; Lintian 2.122 passed locally (`--fail-on error`, warnings only); **piuparts not run**, **owner apt key ceremony and signed `apt-repo` publication pending**, GNOME Shell 49 unverified, live takeover owner-only, no weights pack bundled. **0.9d4 (72 h soak, security/licence audit incl. legal `LICENSE-EXCEPTION` review) moved to backlog** by the owner decision of 2026-12-24 (required before GA/1.0; `LICENSE-EXCEPTION` still DRAFT). See [checklist](plan/checklists/0.9.0.md). |
+| **0.10** (released as `v0.10.0`) | Quick-win batch: works out of the box everywhere | Close the schema 13 default-on bundle and the remaining planned NVDA M7 commands with a universal representation cache | Released 2026-12-25 (0.10a/b/c/e2/w1 quick batch): schema 13 defaults implemented preview layers, plugins, vactions and synthetic structures on with per-key `false` kill-switches and safe mode forcing experimental off (`learned_weights` stays false, no qualified pack bundled); four presets bind quick-access chords; universal representation coverage/cache for native apps/terminal/desktop with stale-while-rebuild and immediate privacy/secret drops; all 38 planned M7 quick-nav/info commands plus `gorca.quit` (355 implemented / 1 planned `debug.explain_last`); Telegram Web selection/checkbox/menu/link fixes, tightened decorative hide rule, pin `7f5de7e5…`; W-1 plugin Check state, browse list-item selection speech, `ActionClass` priority and Click fallback; W-0 real-event/Gecko measurements; ADR-0040 Proposed generic web activation with W-2/W-3 roadmap. Reviewer re-check accepted the batch (all 6 must-fix fixed, no blocker). Residuals: `aria-details` source target mapping unavailable, "page refreshed" wording for a non-web app with browse enabled, blind-user study deferred, piuparts unrun, owner apt key ceremony pending, GNOME Shell 49 unverified, 0.9d4 backlog (`LICENSE-EXCEPTION` DRAFT). See [notes](release/0.10.0-rc-notes.md). |
 | **1.0** | General availability | Public release for any Debian 13 / GNOME 48 user | Stabilise 0.9; blind testers other than the developer complete onboarding and one week of use; no open crash, silence or security bug; extension interface frozen and documented; upgrade and uninstall verified. |
 
 For traceability, each block maps to existing internal records in `docs/plan/phase-3.md` §1.1:
@@ -511,12 +539,12 @@ Block 3 — braille (ADR-0009 Accepted 2026-12-21, implemented in 0.4.0; real-di
 check listed for M20); Block 4 — AccessKit-tree connector and cross-source dedupe (ADR-0014,
 M19, implemented and released in 0.5.0) and future fact sources
 (later milestones); Block 5 — math and immersive representation research preview (ADR-0036
-Accepted r1.2; 0.6a–0.6d implemented and released in 0.6.0; preview off by default); Block 0.7.0 —
+Accepted r1.2; 0.6a–0.6d implemented and released in 0.6.0; on by default from schema 13); Block 0.7.0 —
 model-free content backend preview (ADR-0037 Accepted r2; 0.7a–0.7c and 0.7e implemented and
-released in 0.7.0, CB-7 partial; off by default); Block 0.8.0 — layered contracts, compute-layer
+released in 0.7.0, CB-7 partial; on by default from schema 13); Block 0.8.0 — layered contracts, compute-layer
 completion, experience heuristics, content map and own weights preview (ADR-0038 and ADR-0039
 Accepted r1; slices 0.8a–0.8f implemented and released in 0.8.0, 0.8g docs synced, final evidence
 `gates-20261223T184002Z-TAZPkX` PARTIAL with LC-G7 quality gate failed and bundled pack
-non-qualified, reviewer re-check completed; off by default); 0.9 and
+non-qualified, reviewer re-check completed; on by default from schema 13 except `learned_weights`); 0.9 and
 1.0 — full distribution, release candidate and general availability (packaging and
 release-process design records not written yet).
