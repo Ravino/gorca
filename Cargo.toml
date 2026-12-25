@@ -10,7 +10,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.10.1"
+version = "0.11.0"
 edition = "2024"
 rust-version = "1.99"
 # Core: GPL-3.0-or-later (plus the section 7 permission in LICENSE-EXCEPTION).
@@ -33,6 +33,7 @@ gorca-doc-source-api = { path = "crates/gorca-doc-source-api" }
 gorca-doc = { path = "crates/gorca-doc" }
 gorca-text = { path = "crates/gorca-text" }
 gorca-doc-source-atspi = { path = "crates/gorca-doc-source-atspi" }
+gorca-webbridge = { path = "crates/gorca-webbridge" }
 gorca-bench-web = { path = "crates/gorca-bench-web" }
 gorca-output-api = { path = "crates/gorca-output-api" }
 gorca-shell-helper = { path = "crates/gorca-shell-helper" }

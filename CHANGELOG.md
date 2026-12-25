@@ -3,14 +3,123 @@
 All notable changes to gorca are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The workspace
-version in `Cargo.toml` is `0.10.1`; release bundles take their version from the release tag
+version in `Cargo.toml` is `0.11.0`; release bundles take their version from the release tag
 (see `docs/release/process.md`). The first public release is `0.1.0` (the first closed alpha:
 Phase 2 close-out, M11 hardening, the packaging slice and the public release preparation); the
-current release is `0.10.1`.
+current release is `0.11.0`.
 The entries below summarise the work since the project started on 2026-10-12. The detailed record
 is `docs/decisions.md`.
 
 ## [Unreleased]
+
+## [0.11.0] - 2026-12-25
+
+Early-alpha feature release. W-2 Web Bridge, virtual checkable controls / WIT 0.12 / manifest 4,
+schema 14 `[webbridge]`, terminal/desktop representation fixes and the optional `gorca-webbridge`
+Debian package. The reviewer re-check accepted the work: all four must-fix findings fixed, no
+blocker. The published `v0.10.1`, `v0.10.0` and older tags, releases and assets remain unchanged.
+
+### Added
+
+- **W-2 Web Bridge (preview, opt-in; ADR-0040):** first-party `gorca-web` browser extension for
+  Firefox and Chromium plus the static-musl `gorca-webbridge` native-messaging host, wired end to
+  end through the daemon bridge actor and the source-neutral `Activate` request. Every activation
+  surface (browse/elements Enter, review activation, mouse item left/right clicks and context
+  menu, plugin `activate` steps and virtual checkables) uses the ladder: engine action, then
+  bridge resolve+dispatch of fixed audited in-page recipes (`click`, `double_click`,
+  `context_menu`, `toggle`, `select`, `expand`) on a resolved real DOM node, then the pointer
+  fallback only after a pre-dispatch refusal. The bridge rung requires the first-party T2
+  `web-events` grant (manifest version 4, shown in install/enable consent; without it an
+  `activate` step or effect is refused) and a ready bridge for the browser/origin. The actor
+  accepts up to eight concurrent extension connections (Firefox and Chromium coexist), binds
+  pending work to its owning connection and routes by browser/origin. Closed proto-1 native
+  messaging: structural descriptor to opaque handle, no scripts, page text, DOM creation/mutation
+  or page listeners. Fails closed on password roles, exposed password/autocomplete/type
+  attributes, private/unknown private windows (X-10), secret/sensitive app and modal marks
+  (X-5/X-6), hidden/covered/ambiguous targets, ungranted origins, changed handles and extension
+  private context; native/non-web documents are not privacy-gated, while unknown-privacy web
+  documents are refused before the engine rung. Two-key consent: browser per-origin host
+  permission (shipped manifests list only `https://web.telegram.org/*`) plus `[webbridge] enabled
+  = true`; user-level mode-0600 manifests are written only by `gorca webbridge
+  install|uninstall|status` (no package post-install or browser-profile edits). Verification
+  implements `state` (default 300 ms for toggle/select/expand), `children`, `focus-or-window`
+  and `any`; timeout speaks "No effect" once with no retry and no optimistic flip.
+- **Virtual checkable control (WIT 0.12 / manifest 4; ADR-0028 r5, ADR-0029 r2, ADR-0040 r2):**
+  third synthetic leaf (`Checkable`, role Checkbox) built from a first-party T2 `show = checkbox`
+  action for non-destructive `Toggle`/`Select` actions. Model-only leaf after its real host, no
+  owned state and never sent to a connector or the bridge; checked value is a read-only mirror of
+  the host's published `Check`/`Select` state, withheld or dissolved on absent/conflicting state,
+  secret host or an existing native checkable; T3 degrades to Attached. Stable action label plus
+  bounded 80-character host context; activation verifies real host state within 300 ms (timeout
+  speaks "No effect" once, no retry, no optimistic flip); governed by `report.virtual_buttons`
+  with no new grant or report key. Telegram Web selection mode offers the "Select message" /
+  «Выделить сообщение» checkbox over the real `.Message` row click and `Select` facts; the
+  selection toolbar, count and batch actions remain the real page controls (plugin pin
+  `d746a1b56fb780d8e588379d516871c34cd585d0ed4c12c0c3db14fad690`).
+
+### Changed
+
+- **Schema 14 `[webbridge] enabled = false`:** restart-scoped preview flag, off by default and
+  forced off in safe and shadow mode; stamp-only 13→14 migration preserves comments, unknown
+  keys and explicit values, and the config-reference defaults block is byte-equal to `gorca
+  config print-default` for schema 14.
+- `browse.map` is allowed and bound in focus as well as browse and review (all four presets).
+  Native, desktop and terminal map fallbacks use "content map is not available" without the
+  web-only elements-list suggestion; terminal content (X-7 off) reports the terminal privacy
+  boundary for coverage, related and the content map instead of a map result. Terminal/desktop
+  coverage fixes include mirror parent-link adjacency for lazy `Count`/`Unknown` parents in graph
+  snapshots and desktop fallback for coverage in focus/review.
+- WIT 0.12 (`wit/gorca-ext-0.12/`, `gorca:ext@0.12.0`) / manifest 4 for plugins: `activate`
+  intent/verify/step and `show-as.checkbox` (0.11.0 packages superseded); older v2/v3 manifests
+  still parse.
+
+### Packaging
+
+- Optional `gorca-webbridge` Debian package (static-musl host at
+  `/usr/libexec/gorca/gorca-webbridge`, gorca-web extension assets under
+  `/usr/share/gorca/webbridge/{firefox,chromium}`; `gorca` recommends it; no libc6 dependency,
+  no maintainer scripts, no browser-profile edits). The 0.11.0 source builds six binary
+  packages (`gorca`, `gorca-braille-helper`, `gorca-webbridge`, `gorca-settings`, `gorca-doc`,
+  `gorca-archive-keyring`; the keyring `.deb` is omitted from unsigned staging until the owner
+  key ceremony, so the release attaches five `.deb`s); 0.10.1 remains five.
+- Portable bundle adds `libexec/gorca/gorca-webbridge` and
+  `share/gorca/webbridge/{chromium,firefox}`, records `webbridge_*` MANIFEST fields, and the
+  installer prints the explicit `gorca webbridge install` command (with `--host` when the prefix
+  is not `/usr`).
+
+### Known limitations and residuals
+
+- The W-2a browser-emulator end-to-end checks were rerun on the final 0.11.0 tree in the
+  private sandbox on 2026-12-25 and all passed: protocol/daemon 21/21; Chromium 156 handshake
+  2/2, emulator 16/16, edge 17/17 and default-off consent 1/1; Firefox ESR 153.8 handshake 2/2,
+  emulator 16/16, edge 17/17; all captured frames scanned clean. They exercise the Python
+  prototype daemon/host plus the final extension, not a full gorca daemon → Rust bridge actor →
+  emulator end-to-end run or a live browser. Live browser verification with owner profiles, a
+  signed/policy extension distribution path and the general per-origin UX are pending; shipped
+  manifests list only `https://web.telegram.org/*`. Synthetic events have `isTrusted = false`;
+  top frame only (no cross-origin iframes/closed shadow roots/deep or ambiguous descriptors).
+  The `gorca doctor webbridge` diagnostics view and Q-7 signing remain open.
+- Residual notes from the reviewer re-check (non-blocking): explicit
+  `children`/`focus-or-window`/`any` verification currently speaks "No effect" through the
+  shared unverified failure path, whereas ADR-0040 §2.6 intended those kinds' timeouts to be
+  reported only in explain/audit (speech/ADR wording mismatch); the non-web privacy allowance
+  keys on the absence of web `tag` facts (acceptable for recognised Gecko/Blink engines); a
+  wrong-connection reply removes the pending entry before filtering by connection id (low risk;
+  pinned first-party extensions are trusted).
+- Unchanged project-wide limits: piuparts has not been run; the apt repository is unsigned until
+  the owner key ceremony; GNOME Shell 49 is unverified; 0.9d4 (72 h soak and security/licence
+  audit) is backlog; `LICENSE-EXCEPTION` remains a draft; no qualified weights pack is bundled.
+
+### Validation
+
+- Full local gate: `cargo fmt`, `cargo clippy --workspace --all-targets -D warnings`,
+  `cargo test --workspace --no-fail-fast`, `xtask deps/strings/legacy`, `build-ext`, config
+  defaults byte-equality (schema 14) and plugin pin verification are recorded in the release
+  report alongside clean-clone, bundle, Debian reproducibility, source package, lintian, apt
+  staging and checksum verification.
+- Reviewer re-check (2026-12-25, `docs/reports/2026-12-25-reviewer-block011.md`): all four
+  must-fix findings fixed (web-events grant, activation routing, concurrent connections, non-web
+  privacy), no blocker; targeted core/webbridge/plugin-host/doc-source/config test sets passed.
 
 ## [0.10.1] - 2026-12-25
 
@@ -1903,6 +2012,7 @@ Phase 2 (daily-driver reader)
   loop on a vanished session bus).
 
 [Unreleased]: https://github.com/Ravino/gorca/commits/main
+[0.11.0]: https://github.com/Ravino/gorca/releases/tag/v0.11.0
 [0.10.1]: https://github.com/Ravino/gorca/releases/tag/v0.10.1
 [0.10.0]: https://github.com/Ravino/gorca/releases/tag/v0.10.0
 [0.9.1]: https://github.com/Ravino/gorca/releases/tag/v0.9.1

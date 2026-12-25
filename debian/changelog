@@ -1,3 +1,29 @@
+gorca (0.11.0-1) trixie; urgency=medium
+
+  * Web Bridge (W-2, preview, opt-in; ADR-0040): first-party gorca-web
+    extension plus static-musl gorca-webbridge native host and daemon bridge
+    actor; source-neutral Activate ladder (engine action, then fixed audited
+    in-page recipes behind the first-party T2 web-events grant, then pointer
+    fallback only after pre-dispatch refusal) on browse/elements Enter,
+    review, mouse item clicks/context menu, plugin activate steps and virtual
+    checkables; up to eight concurrent connections; fail-closed privacy and
+    verification (state/children/focus-or-window/any); explicit mode-0600
+    gorca webbridge install|uninstall|status manifests; new optional
+    gorca-webbridge package (static host + extension assets, no maintainer
+    scripts or profile edits; gorca Recommends it), six binary packages.
+  * Virtual checkable control (WIT 0.12 / manifest 4; ADR-0028 r5,
+    ADR-0029 r2, ADR-0040 r2): third Checkable synthetic leaf (role
+    Checkbox) mirroring host Check/Select state read-only, bounded label +
+    host context, verified activation within 300 ms, T3 degrades, gated by
+    report.virtual_buttons; Telegram Web selection message checkbox over the
+    real .Message row (manifest pin d746a1b5...).
+  * Schema 14: [webbridge] enabled = false (restart-scoped, off in safe and
+    shadow mode, stamp-only 13->14 migration, defaults block byte-equal to
+    gorca config print-default).
+  * Terminal/desktop representation fixes and browse.map Focus binding.
+
+ -- Evgeniy Nekrasov <evgeniy@nekrasov.pw>  Fri, 25 Dec 2026 16:30:00 +0000
+
 gorca (0.10.1-1) trixie; urgency=medium
 
   * Fix-forward test-only patch over the immutable v0.10.0 release. The new
