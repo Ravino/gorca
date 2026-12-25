@@ -3,14 +3,52 @@
 All notable changes to gorca are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The workspace
-version in `Cargo.toml` is `0.10.0`; release bundles take their version from the release tag
+version in `Cargo.toml` is `0.10.1`; release bundles take their version from the release tag
 (see `docs/release/process.md`). The first public release is `0.1.0` (the first closed alpha:
 Phase 2 close-out, M11 hardening, the packaging slice and the public release preparation); the
-current release is `0.10.0`.
+current release is `0.10.1`.
 The entries below summarise the work since the project started on 2026-10-12. The detailed record
 is `docs/decisions.md`.
 
 ## [Unreleased]
+
+## [0.10.1] - 2026-12-25
+
+### Changes in 0.10.1
+
+Fix-forward patch over the immutable `v0.10.0` tag, GitHub Release and assets (and the immutable
+`v0.9.0`–`v0.9.3` releases). **0.10.1 is test-only:** it changes no runtime behaviour,
+configuration schema (13), defaults, CLI, package layout or release asset set.
+
+### Fixed
+
+- **X-6 privacy-epoch test timing flake:** `app_actor::tests::fuse_tests::x6_mark_revokes_representation_cache_and_notifies_reader`
+  asserted an exact privacy-epoch increment (`epoch_before + 1`), but the fuse step budget is a
+  200 µs wall-clock slice and on slower CI runners the X-6-marked subtree can be published over
+  two steps; `take_x6_marked` intentionally reports the mark again while entries remain pending,
+  so the epoch can bump twice (observed 3 vs expected 2). The `v0.10.0` tag and main CI both
+  failed `Tests (core)` normal and CPU-disabled on this test; the tag's release job was skipped
+  and the release was published manually after local verification. The test now still asserts
+  that the mark notified the Reader and that the privacy epoch advanced (`epoch_after > epoch_before`),
+  with no runtime code change. Local runs passed 20/20 isolated and in the full workspace before
+  the fix because the fast local step handled the subtree in one slice.
+- **Secret-withholding golden consistency:** the `whereami` golden corpus for the seven secret
+  nodes (password edits) was re-blessed secret-only in 0.10.0 (28 rows changed in `en` and 28 in
+  `ru`, 56 +/- diff lines per language: name/state/description/details withheld, r3 "no name"),
+  then re-verified against the
+  current binary in both languages (`info_golden_tests` 4/4); no secret value is spoken by any
+  `whereami` row and no further golden change was needed for 0.10.1.
+
+### Validation
+
+- Full workspace test run (`cargo test --workspace --no-fail-fast`) is green on 0.10.1 (including
+  `gorca-core` X-6, `gorca-connector-atspi` info goldens, `weights_gates` and preset/chord
+  conflict tests); `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets --
+  -D warnings`, `xtask deps/strings/legacy` and `build-ext` pass.
+- Assets (portable static-musl bundle, Debian packages, source package, unsigned apt staging)
+  rebuilt from the clean public `v0.10.1` tag; same 21 asset families, reproducible two-build
+  checks, bundle audit 11/11, `verify-debs.sh` PASS, lintian `--fail-on error` RC 0. The
+  `v0.10.0` tag, release and assets remain unchanged.
 
 ## [0.10.0] - 2026-12-25
 
@@ -1865,6 +1903,7 @@ Phase 2 (daily-driver reader)
   loop on a vanished session bus).
 
 [Unreleased]: https://github.com/Ravino/gorca/commits/main
+[0.10.1]: https://github.com/Ravino/gorca/releases/tag/v0.10.1
 [0.10.0]: https://github.com/Ravino/gorca/releases/tag/v0.10.0
 [0.9.1]: https://github.com/Ravino/gorca/releases/tag/v0.9.1
 [0.9.0]: https://github.com/Ravino/gorca/releases/tag/v0.9.0

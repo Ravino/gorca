@@ -1,3 +1,16 @@
+gorca (0.10.1-1) trixie; urgency=medium
+
+  * Fix-forward test-only patch over the immutable v0.10.0 release. The new
+    X-6 privacy-epoch test asserted an exact increment while the 200 us fuse
+    step budget may publish the subtree in two steps (two intended epoch
+    bumps), failing Tests (core) on the v0.10.0 tag and main CI; the assertion
+    now requires the mark notification and an advanced epoch (after > before)
+    with no runtime change. The secret-only whereami golden was re-verified
+    in en and ru. No runtime, schema 13, default, CLI, packaging or asset-set
+    change; same 21 asset families as 0.10.0.
+
+ -- Evgeniy Nekrasov <evgeniy@nekrasov.pw>  Fri, 25 Dec 2026 09:15:00 +0000
+
 gorca (0.10.0-1) trixie; urgency=medium
 
   * Quick-win release "works out of the box everywhere". Schema 13 flips the

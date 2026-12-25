@@ -1,4 +1,4 @@
-# Getting started with gorca (0.10.0)
+# Getting started with gorca (0.10.1)
 
 gorca is an asynchronous screen reader for Linux GNOME. It reads the AT-SPI2 accessibility bus
 (or an AccessKit-tree connector when enabled), speaks through voicego or speech-dispatcher, and
@@ -8,16 +8,20 @@ notes. Installation details (Debian packages and apt repository, or the portable
 [Installing gorca](install.md); every bindable command and CLI subcommand is in
 [gorca command reference](commands.md).
 
-> **Status of the 0.10.0 release.** `v0.10.0` is the current early-alpha quick-win release
-> (2026-12-25): schema 13 turns the implemented preview layers, plugins, virtual actions and
-> synthetic structures on by default with per-key `false` kill-switches and safe mode forcing
-> experimental flags off (`experimental.learned_weights` stays off because no qualified weights
-> pack is bundled); all four presets bind quick-access chords; representation coverage and its
-> field cache cover native apps, terminal and desktop as well as web documents; all 38 remaining
-> NVDA M7 quick-navigation/info commands plus `gorca.quit` are implemented (356 commands, 355
-> implemented / 1 planned `debug.explain_last` in release builds); Telegram Web fixes ship with
-> pin `7f5de7e5…`; W-1 adds plugin `Check` state, browse list-item selection speech and
-> `ActionClass` priority; ADR-0040 is Proposed. The previous `v0.9.3` was a fix-forward patch over
+> **Status of the 0.10.1 release.** `v0.10.1` is a test-only fix-forward patch over the immutable
+> `v0.10.0` early-alpha quick-win release (2026-12-25): it fixes the X-6 privacy-epoch unit-test
+> timing assertion that kept the `v0.10.0` tag and main core CI shards red, and re-verifies the
+> secret-only `whereami` golden in English and Russian; it changes no runtime, schema, default,
+> CLI, package or asset behaviour. `v0.10.0` turns the implemented preview layers, plugins,
+> virtual actions and synthetic structures on by default with per-key `false` kill-switches and
+> safe mode forcing experimental flags off (`experimental.learned_weights` stays off because no
+> qualified weights pack is bundled); all four presets bind quick-access chords; representation
+> coverage and its field cache cover native apps, terminal and desktop as well as web documents;
+> all 38 remaining NVDA M7 quick-navigation/info commands plus `gorca.quit` are implemented (356
+> commands, 355 implemented / 1 planned `debug.explain_last` in release builds); Telegram Web
+> fixes ship with pin `7f5de7e5…`; W-1 adds plugin `Check` state, browse list-item selection
+> speech and `ActionClass` priority; ADR-0040 is Proposed. The previous `v0.9.3` was a fix-forward
+> patch over
 > the immutable `v0.9.2`, `v0.9.1` and `v0.9.0` releases; 0.9.0 shipped Debian packages and apt
 > repository build (0.9d1), reversible GNOME switch takeover and read-only Orca import (0.9d2),
 > first-run onboarding and this guide (0.9d3), the 0.9a–0.9c model/map/weights previews and 0.9d0
@@ -34,7 +38,7 @@ notes. Installation details (Debian packages and apt repository, or the portable
 ## Install and open gorca
 
 On Debian 13 (trixie) with GNOME 48, the supported path is the signed apt repository once the
-owner publishes it; the 0.10.0 release currently provides the five `.deb` packages and unsigned
+owner publishes it; the 0.10.1 release currently provides the five `.deb` packages and unsigned
 apt staging as release assets, and the repository signing key ceremony is pending:
 
 ```sh

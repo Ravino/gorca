@@ -1,8 +1,9 @@
-# Installing gorca (0.10.0)
+# Installing gorca (0.10.1)
 
-The 0.10.0 release (quick-win batch: schema 13 defaults-on with kill-switches, universal
+The 0.10.1 patch release (test-only fix-forward over immutable 0.10.0; no runtime changes)
+provides the 0.10.0 feature set (schema 13 defaults-on with kill-switches, universal
 representation coverage/cache, NVDA M7 quick-navigation/info commands, Telegram Web fixes,
-W-1/W-0, ADR-0040 Proposed) provides **Debian packages and an apt repository build** on top of
+W-1/W-0, ADR-0040 Proposed) and **Debian packages and an apt repository build** on top of
 the portable static-musl bundle introduced in 0.9.0. On Debian 13 (trixie) with GNOME 48, install from the gorca apt repository
 once the owner has signed and published it, or install the unsigned `.deb` release assets
 directly; on other x86_64 distributions, use the portable tarball. Both install the daemon,
@@ -37,7 +38,7 @@ before publishing the `apt-repo` branch (no signing key is stored in the reposit
 **Keyring.** Install the owner's public key package from the repository (or download
 `gorca-archive-keyring.asc`/`.gpg` and verify the fingerprint out of band). The key's UID and
 fingerprint are published in the release notes for the tag; the key ceremony is an owner step
-and the 0.10.0 staging is unsigned until the owner signs it. Never use `apt-key` or
+and the 0.10.1 staging is unsigned until the owner signs it. Never use `apt-key` or
 `[trusted=yes]`.
 
 ```sh
@@ -62,8 +63,8 @@ deb [signed-by=/usr/share/keyrings/gorca-archive-keyring.gpg] https://ravino.git
 deb [signed-by=/usr/share/keyrings/gorca-archive-keyring.gpg] https://ravino.github.io/gorca/apt trixie preview
 ```
 
-`main` is for stable tags and carries `0.10.0-1` (`0.9.3-1`, `0.9.2-1`, `0.9.1-1` and `0.9.0-1` remain on the
-immutable 0.9.3, 0.9.2, 0.9.1 and 0.9.0 releases); `preview` carries `-rc`/`-beta`/`-alpha` versions. `apt install`
+`main` is for stable tags and carries `0.10.1-1` (`0.10.0-1`, `0.9.3-1`, `0.9.2-1`, `0.9.1-1` and `0.9.0-1` remain on the
+immutable 0.10.0, 0.9.3, 0.9.2, 0.9.1 and 0.9.0 releases); `preview` carries `-rc`/`-beta`/`-alpha` versions. `apt install`
 installs and enables nothing at login: it copies the files, does not start the reader, does not
 enable the user units and does not change GNOME's screen-reader GSetting. Start or stop gorca
 with **Super+Alt+G** or the user unit, and opt into the GNOME switch takeover per user with
@@ -595,7 +596,7 @@ without the plugin step.
 `--verify` uses the same options as the install. To test the keybinding without touching the
 desktop, run with a temporary `HOME`/`XDG_CONFIG_HOME` and `GSETTINGS_BACKEND=keyfile`.
 
-## Limitations (0.10.0)
+## Limitations (0.10.1)
 
 - Plugins are on by default from schema 13 (`[plugins] enabled = true`); set
   `[plugins] enabled = false` to turn them off. The plain-binary

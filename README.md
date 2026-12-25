@@ -8,9 +8,14 @@ gorca (Gorca Orchestrates Real-time Concurrent Accessibility) is a screen reader
 meant to be a fast, stable replacement for Orca: it runs on an async event loop with explicit state
 machines and is designed to stay responsive when the desktop or an application misbehaves.
 
-**Status: 0.10.0 early alpha release (quick-win batch "works out of the box everywhere").** Phase 2
+**Status: 0.10.1 early alpha fix-forward patch (test-only) over the 0.10.0 quick-win batch
+"works out of the box everywhere".** Phase 2
 closed on 2026-12-19, and the version ladder (0.1 alpha to 1.0) is the working plan (see
-[Status](#status)). The latest public release, [`v0.10.0`], ships schema 13: implemented preview
+[Status](#status)). The latest public release, [`v0.10.1`], is a test-only fix-forward over the
+immutable [`v0.10.0`] feature release: it fixes the X-6 privacy-epoch unit-test timing assertion
+that failed the `v0.10.0` tag and main core CI shards and re-verifies the secret-only `whereami`
+golden in English and Russian, with no runtime, schema, default, CLI, package or asset changes.
+0.10.0 ships schema 13: implemented preview
 layers, plugins, virtual actions and synthetic structures are on by default with per-key `false`
 kill-switches and safe mode forcing experimental flags off (`learned_weights` stays off because no
 qualified weights pack is bundled), and the four presets bind quick-access chords. 0.10.0 adds
@@ -29,7 +34,7 @@ host-glibc braille helper sidecar, extensions, first-party plugin packages (Tele
 system scopes data package), cue sounds, the settings app, the Shell helper and the installer,
 plus the five Debian packages, source package and unsigned apt staging (signed apt repository
 pending the owner key ceremony), on
-[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.10.0). No qualified weights pack
+[GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.10.1). No qualified weights pack
 is bundled; the v2 candidate has identity attention `W`/zero `a` and stays local-only. RC evidence
 for 0.9.0 is PARTIAL (13 PASS / 5 PARTIAL / 0 FAIL); 0.9d4 (72 h soak and security/licence audit)
 is backlog, piuparts is unrun, GNOME Shell 49 is unverified, and `LICENSE-EXCEPTION` remains a
@@ -39,6 +44,7 @@ not a goal. Braille output over BrlAPI/liblouis is implemented (ADR-0009); it is
 needs the helper sidecar plus optional runtime libraries, and is validated on a virtual display so
 far.
 
+[`v0.10.1`]: https://github.com/Ravino/gorca/releases/tag/v0.10.1
 [`v0.10.0`]: https://github.com/Ravino/gorca/releases/tag/v0.10.0
 [`v0.9.3`]: https://github.com/Ravino/gorca/releases/tag/v0.9.3
 [`v0.9.2`]: https://github.com/Ravino/gorca/releases/tag/v0.9.2
@@ -498,8 +504,8 @@ target/release/gorca --help
   unit, `contrib/systemd/gorca-fallback.service`, starts Orca without `--replace` only after a
   crash loop (start limit hit). The units are not enabled at login; `gorca-toggle` toggles
   `gorca.service` with Super+Alt+G.
-- **Install (0.10.0):** download `gorca-0.10.0-linux-x86_64.tar.gz` and its `.sha256` from
-  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.10.0), verify the checksum,
+- **Install (0.10.1):** download `gorca-0.10.1-linux-x86_64.tar.gz` and its `.sha256` from
+  [GitHub Releases](https://github.com/Ravino/gorca/releases/tag/v0.10.1), verify the checksum,
   extract the tarball and run `./install.sh --system` (preview with `--dry-run`, check with
   `--verify`) from the extracted directory; or build from source with `make release` and run
   `tools/install-dev.sh --system`. The installer puts the binary at `/usr/local/bin/gorca`, the

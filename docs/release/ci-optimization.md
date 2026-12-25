@@ -208,4 +208,13 @@ should drop the duplicated test matrix (for example run the all-CPU-disabled mod
   test, full `gorca-fact-api` runtime test file 26/26 and 50 repeats, apt staging step under
   bash in fresh `debian:trixie` container). Main run `51656080590` at `ac9166a9` is green.
 - 0.9.3 tag run `51658844809` completed green (40m23s wall, 119.9 runner-min; source 145s, bundle 576s, Debian binary 2139s, lintian 60s, apt staging 39s, release 36s).
-- 0.10.0: no CI job-graph or workflow changes; main and tag runs are recorded in the release publication report.
+- 0.10.0: no CI job-graph or workflow changes; main run `51755073778` and tag run
+  `51755074294` both failed only `Tests (core)` normal + CPU-disabled at the new X-6
+  privacy-epoch test (`fuse_tests.rs:629`: expected epoch 2, got 3; the 200 µs `STEP_BUDGET` can
+  publish the marked subtree over two steps and bump the epoch twice). Tag CI otherwise passed
+  source 127s, bundle 556s, Debian binary 1389s, lintian 58s, apt staging 41s; release job was
+  skipped and the release was published manually with locally verified assets. The failed main
+  core jobs were rerun and failed again.
+- 0.10.1: test-only fix makes the X-6 assertion require notification and epoch advancement
+  (`epoch_after > epoch_before`) instead of an exact increment; no workflow/job-graph changes. Full local
+  workspace and both main/tag CI (including the tag release job) verified green on 0.10.1.

@@ -10,10 +10,11 @@ root, container or chroot.
 ## 1. Packages
 
 `debian/control` builds five binary packages from one source package (`gorca`,
-`0.10.0-1` for the current `v0.10.0` release (`0.9.3-1`, `0.9.2-1`, `0.9.1-1` and `0.9.0-1`
-remain attached to the immutable `v0.9.3`, `v0.9.2`, `v0.9.1` and `v0.9.0` releases); the
-Debian version is generated from the release tag: `v0.9.0-rc.1` → `0.9.0~rc.1-1`, `v0.10.0` →
-`0.10.0-1`; the §5 tables record the earlier `0.9.0~alpha.1-1` slice measurements):
+`0.10.1-1` for the current `v0.10.1` release (`0.10.0-1`, `0.9.3-1`, `0.9.2-1`, `0.9.1-1` and
+`0.9.0-1` remain attached to the immutable `v0.10.0`, `v0.9.3`, `v0.9.2`, `v0.9.1` and `v0.9.0`
+releases); the Debian version is generated from the release tag: `v0.9.0-rc.1` →
+`0.9.0~rc.1-1`, `v0.10.1` → `0.10.1-1`; the §5 tables record the earlier `0.9.0~alpha.1-1`
+slice measurements):
 
 | Package | Architecture | Contents |
 |---|---|---|
@@ -281,6 +282,11 @@ Overlap with the other 0.9d slices:
   pages are built from the English guide pages plus `README.ru.md` until the full localized guide
   lands. The man page stays generated from `gorca --help` by `debian/gen-manpage.py` into
   `debian/build/man/gorca.1` (installed as `/usr/share/man/man1/gorca.1.gz`).
+- **0.10.1 status (2026-12-25):** `v0.10.1` is a test-only fix-forward patch over the immutable
+  `v0.10.0` release, with the same Debian packaging and asset families. It fixes the X-6
+  privacy-epoch test timing assertion that kept the `v0.10.0` tag/main core CI shards red and
+  re-verifies the secret-only `whereami` golden in en/ru; no runtime, schema, default, CLI or
+  packaging changes (see [`0.10.1-rc-notes.md`](0.10.1-rc-notes.md)).
 - **0.10.0 status (2026-12-25):** `v0.10.0` is the quick-win feature release (schema 13
   defaults-on with kill-switches and safe mode, universal representation coverage/cache, NVDA M7
   quick-navigation/info commands, Telegram Web fixes and pin `7f5de7e5…`, W-1/W-0, ADR-0040
