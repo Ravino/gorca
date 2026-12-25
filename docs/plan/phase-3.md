@@ -110,7 +110,10 @@ implemented / 1 planned `debug.explain_last` release-only), Telegram Web selecti
 link fixes and pin `7f5de7e5…`, W-1 plugin Check/selection/ActionClass items with W-0
 measurements, and ADR-0040 Proposed (generic web activation; W-2/W-3 roadmap). Reviewer re-check
 accepted the batch (all 6 must-fix fixed, no blocker); schema 13; see
-`docs/release/0.10.0-rc-notes.md`; **RC evidence run `rc-gates-20261224T152230Z-reUT6s` is
+`docs/release/0.10.0-rc-notes.md`; patch `v0.10.1` (2026-12-25) is a test-only fix-forward
+over immutable 0.10.0 (X-6 privacy-epoch assertion tolerates multi-step publication under the
+200 µs fuse budget; secret-only `whereami` golden re-verified; no runtime changes; see
+`docs/release/0.10.1-rc-notes.md`); **RC evidence run `rc-gates-20261224T152230Z-reUT6s` is
 PARTIAL (13 PASS / 5 PARTIAL / 0 FAIL)**;
 by the owner decision of 2026-12-24 **0.9d4 (72 h soak + security/licence audit incl. legal
 `LICENSE-EXCEPTION` review) is moved to the backlog and excluded from 0.9.0 acceptance** (see
@@ -786,6 +789,9 @@ fixes the `v0.9.2` tag testkit/apt-shell failures and a `gorca-fact-api` slice-t
 quick-win batch (schema 13 defaults-on with kill-switches and safe mode, universal representation
 coverage/cache, NVDA M7 quick-nav/info commands, Telegram Web fixes pin `7f5de7e5…`, W-1/W-0,
 ADR-0040 Proposed; see `docs/release/0.10.0-rc-notes.md`);
+patch `v0.10.1` (2026-12-25) is a test-only fix-forward over immutable 0.10.0 (X-6 privacy-epoch
+assertion and secret-only `whereami` golden; no runtime changes; see
+`docs/release/0.10.1-rc-notes.md`);
 final RC evidence `rc-gates-20261224T152230Z-reUT6s` is PARTIAL (13 PASS / 5 PARTIAL / 0 FAIL).
 By the owner decision of 2026-12-24, 0.9d4 (72 h H5 soak + security/licence audit incl. legal
 `LICENSE-EXCEPTION` review) is moved to the backlog and excluded from 0.9.0 acceptance;
