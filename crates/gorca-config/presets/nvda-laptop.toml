@@ -2,7 +2,8 @@
 # Same format as the user's gorca.toml; edit your own file, not this one.
 
 [keymap.global]
-"gorca+ctrl+shift+a" = "vactions.menu"
+"gorca+ctrl+alt+a" = "vactions.menu"
+"gorca+ctrl+shift+a" = "report.actions_hint_cycle"
 "gorca+s" = "speech.mode_cycle"
 "gorca+x" = "speech.repeat_last"
 "gorca+shift+x" = "speech.history_prev"
@@ -108,6 +109,21 @@
 "gorca+shift+m" = "mouse.route_to_review"
 "gorca+shift+n" = "mouse.review_to_pointer"
 "gorca+ctrl+shift+m" = "mouse.say_position"
+
+[keymap.focus]
+"gorca+alt+c" = "info.coverage"
+"gorca+alt+l" = "browse.coverage_list"
+"gorca+alt+a" = "browse.coverage_alternative"
+"gorca+alt+r" = "browse.related"
+"gorca+alt+s" = "info.suggestions"
+"gorca+alt+e" = "browse.experience_map"
+"gorca+alt+g" = "browse.gist"
+"gorca+alt+n" = "notifications.list"
+"gorca+alt+h" = "input.command_list"
+"gorca+alt+o" = "onboarding.start"
+"gorca+alt+x" = "experience.reset"
+"gorca+alt+shift+m" = "map.open"
+"gorca+alt+shift+s" = "map.source"
 
 [keymap.browse]
 "h" = "quicknav.next.heading"
@@ -227,6 +243,37 @@
 "gorca+ctrl+alt+left" = "table.say_row"
 "gorca+ctrl+alt+up" = "table.say_column"
 "ctrl+c" = "browse.copy"
+"gorca+alt+c" = "info.coverage"
+"gorca+alt+l" = "browse.coverage_list"
+"gorca+alt+a" = "browse.coverage_alternative"
+"gorca+alt+r" = "browse.related"
+"gorca+alt+m" = "browse.map"
+"gorca+alt+s" = "info.suggestions"
+"gorca+alt+e" = "browse.experience_map"
+"gorca+alt+g" = "browse.gist"
+"gorca+alt+n" = "notifications.list"
+"gorca+alt+h" = "input.command_list"
+"gorca+alt+o" = "onboarding.start"
+"gorca+alt+x" = "experience.reset"
+"gorca+alt+shift+m" = "map.open"
+"gorca+alt+shift+s" = "map.source"
+
+
+[keymap.review]
+"gorca+alt+c" = "info.coverage"
+"gorca+alt+l" = "browse.coverage_list"
+"gorca+alt+a" = "browse.coverage_alternative"
+"gorca+alt+r" = "browse.related"
+"gorca+alt+m" = "browse.map"
+"gorca+alt+s" = "info.suggestions"
+"gorca+alt+e" = "browse.experience_map"
+"gorca+alt+g" = "browse.gist"
+"gorca+alt+n" = "notifications.list"
+"gorca+alt+h" = "input.command_list"
+"gorca+alt+o" = "onboarding.start"
+"gorca+alt+x" = "experience.reset"
+"gorca+alt+shift+m" = "map.open"
+"gorca+alt+shift+s" = "map.source"
 
 [keymap.chooser]
 "down" = "chooser.next"
@@ -270,3 +317,5 @@
 "l" = "map.lens"
 "w" = "map.where"
 "f" = "map.focus"
+"q" = "map.exit"
+"gorca+alt+shift+m" = "map.exit"

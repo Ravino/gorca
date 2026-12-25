@@ -99,7 +99,7 @@ pub fn load(text: Option<&str>, presets: &Presets) -> Loaded {
     out
 }
 
-/// ADR-0036 §4.3: diagnostic (never fatal) for reserve keys enabled without their parent.
+/// ADR-0036 §4.3: diagnostic (never fatal) for preview keys enabled without their parent.
 fn experimental_dependency_warnings(settings: &crate::Settings, diags: &mut Vec<Diag>) {
     let exp = &settings.experimental;
     if exp.related && !exp.representation {
@@ -248,6 +248,7 @@ pub(crate) const MIGRATIONS: &[Migration] = &[
     migrate_9_to_10,
     migrate_10_to_11,
     migrate_11_to_12,
+    migrate_12_to_13,
 ];
 
 /// Schema 1 to 2 (ADR-0013 section 2.8): stamps the new schema; no key was renamed. New keys
@@ -320,6 +321,14 @@ fn migrate_10_to_11(doc: &mut DocumentMut, _diags: &mut Vec<Diag>) {
 /// `experience_map`, `learned_weights`) keep their false defaults.
 fn migrate_11_to_12(doc: &mut DocumentMut, _diags: &mut Vec<Diag>) {
     doc["schema"] = toml_edit::value(12i64);
+}
+
+/// Schema 12 to 13: stamps the new schema; no key was renamed. The implemented preview features,
+/// plugin runtime, virtual actions and synthetic structures become defaults; explicit values in
+/// the file (including explicit `false`) are kept unchanged. `learned_weights` stays off because
+/// no qualified pack is bundled.
+fn migrate_12_to_13(doc: &mut DocumentMut, _diags: &mut Vec<Diag>) {
+    doc["schema"] = toml_edit::value(13i64);
 }
 
 /// Run the chain on a saved document: returns the schema it was upgraded from, if it declared
@@ -1286,13 +1295,13 @@ mod tests {
         // SV-1: absent is current.
         assert_eq!(load_text("").schema, SCHEMA);
         // SV-3: newer: known keys honoured, unknown ignored with one diagnostic.
-        let l = load_text("schema = 13\n[speech]\nrate = 61\nfuture = 1\n[future]\nx = 1\n");
+        let l = load_text("schema = 14\n[speech]\nrate = 61\nfuture = 1\n[future]\nx = 1\n");
         assert!(l.newer_schema);
         assert_eq!(l.settings.speech.rate, 61);
         assert_eq!(l.diags.len(), 1, "{:?}", l.diags);
         assert!(matches!(
             l.diags[0].msg,
-            DiagMsg::NewerSchema { found: 13, .. }
+            DiagMsg::NewerSchema { found: 14, .. }
         ));
         // Nonsense schema values are reported and treated as current.
         let l = load_text("schema = 0\n");
@@ -1573,10 +1582,17 @@ mod tests {
 multi_press_ms=300\ndouble_tap_guard_ms=20\ninterrupt=\"never\"\nstop_speech_on_control=false\npause_speech_on_shift=false\n\
 [keymap]\nreplace_preset=true\n[speech]\nrate=10\npitch=11\nvolume=12\nrate_step=7\nvoice=\"x\"\nlanguage=\"ru\"\noutput_module=\"rhvoice\"\nbackend=\"ssip\"\npunctuation=\"all\"\ncaps=[\"word\"]\ncaps_pitch_change=10\nauto_switch=false\nvoices=[\"en=en-us\"]\ndictionaries=false\n\
 [echo]\ntyped_characters=false\ntyped_words=true\ncommand_keys=true\ninserted_text=false\n\
-[editing]\nannounce_clipboard=false\nboundary=[\"cue\",\"say\"]\nword=\"coarse\"\n[text]\nsay_all_moves_caret=false\ncaret_edge_ms=50\ncaret_late_ms=300\ntab_width=4\n[browse]\nsay_all_on_load=false\ndescription_pause=false\nhedge_inferred=true\naddon_input=false\nselection_model=\"native\"\n[report]\nclickable=false\naddon_keys=\"word\"\nposition=\"always\"\nlist_item_count=false\nindentation=\"both\"\nprogress=\"tone\"\nactions_hint=\"cue\"\nvirtual_buttons=false\ndestructive_warning=\"brief\"\nsynthetic_structure=true\nchooser_status=false\nchooser_timeout=false\nfind_wrap=false\nfind_count=false\nreview_follows=false\nreview_marks=false\naddon_found=false\naddon_changed=false\naddon_incompatible=false\nbraille=false\n[review]\nfocus_follows=false\ncaret_follows=false\nsimple=false\nmouse_follows=true\n\
-[terminal]\nsettle_ms=40\nburst_lines=20\nprompt_markers=[\"> \"]\nprompt_regex=\"^x\"\nsecret_regex=\"y$\"\n[mouse]\nenabled=false\nitem_click=\"pointer\"\nif_covered=\"click\"\nannounce_move=false\n[plugins]\nscheduler=\"sps\"\nplacement=\"off\"\nidle_lease=\"off\"\nsynthetic=true\n[vactions]\nenabled=true\npointer=false\n[sounds]\nenabled=false\nmode=\"cue\"\nerror=\"both\"\nlock_keys=\"off\"\n[verbosity]\nlevel=\"brief\"\nconfirmations=\"brief\"\n[security]\nsensitive_apps=[\"custom*\"]\n[braille]\nenabled=false\ndisplay_size=40\ntable=\"en=en-us-g2.ctb\"\ncomputer_braille=\"always\"\ndots=\"6\"\ncursor=\"blink\"\nstatus_cells=\"both\"\nrouting_keys=false\nfocus=false\nchange=false\nextended_keys=true\nverbosity=\"full\"\nflash=false\n";
+[editing]\nannounce_clipboard=false\nboundary=[\"cue\",\"say\"]\nword=\"coarse\"\n[text]\nsay_all_moves_caret=false\ncaret_edge_ms=50\ncaret_late_ms=300\ntab_width=4\n[browse]\nsay_all_on_load=false\ndescription_pause=false\nhedge_inferred=true\naddon_input=false\nselection_model=\"native\"\n[report]\nclickable=false\naddon_keys=\"word\"\nposition=\"always\"\nlist_item_count=false\nindentation=\"both\"\nprogress=\"tone\"\nactions_hint=\"cue\"\nvirtual_buttons=false\ndestructive_warning=\"brief\"\nsynthetic_structure=false\nchooser_status=false\nchooser_timeout=false\nfind_wrap=false\nfind_count=false\nreview_follows=false\nreview_marks=false\naddon_found=false\naddon_changed=false\naddon_incompatible=false\nbraille=false\n[review]\nfocus_follows=false\ncaret_follows=false\nsimple=false\nmouse_follows=true\n\
+[terminal]\nsettle_ms=40\nburst_lines=20\nprompt_markers=[\"> \"]\nprompt_regex=\"^x\"\nsecret_regex=\"y$\"\n[mouse]\nenabled=false\nitem_click=\"pointer\"\nif_covered=\"click\"\nannounce_move=false\n[plugins]\nenabled=false\nscheduler=\"sps\"\nplacement=\"off\"\nidle_lease=\"off\"\nsynthetic=false\n[vactions]\nenabled=false\npointer=false\n[sounds]\nenabled=false\nmode=\"cue\"\nerror=\"both\"\nlock_keys=\"off\"\n[verbosity]\nlevel=\"brief\"\nconfirmations=\"brief\"\n[security]\nsensitive_apps=[\"custom*\"]\n[braille]\nenabled=false\ndisplay_size=40\ntable=\"en=en-us-g2.ctb\"\ncomputer_braille=\"always\"\ndots=\"6\"\ncursor=\"blink\"\nstatus_cells=\"both\"\nrouting_keys=false\nfocus=false\nchange=false\nextended_keys=true\nverbosity=\"full\"\nflash=false\n[experimental]\nrepresentation=false\nrelated=false\nsummaries=false\nmap_surface=false\nsemantic_graph=false\nsemantic_alternative=false\nexperience=false\nexperience_heuristics=false\nexperience_model=false\nexperience_map=false\nlearned_weights=true\n";
         let l = load_text(text);
-        assert!(l.diags.is_empty(), "{:?}", l.diags);
+        assert!(
+            !l.diags.is_empty()
+                && l.diags
+                    .iter()
+                    .all(|d| d.path == "experimental.learned_weights"),
+            "{:?}",
+            l.diags
+        );
         let d = Settings::default();
         assert_ne!(l.settings.keyboard.preset, d.keyboard.preset);
         assert_ne!(l.settings.keyboard, d.keyboard);
@@ -1623,9 +1639,10 @@ multi_press_ms=300\ndouble_tap_guard_ms=20\ninterrupt=\"never\"\nstop_speech_on_
         assert_eq!(l.settings.plugins.scheduler, crate::PluginScheduler::Sps);
         assert_eq!(l.settings.plugins.placement, crate::PluginPlacement::Off);
         assert_eq!(l.settings.plugins.idle_lease, crate::PluginIdleLease::Off);
-        assert!(l.settings.plugins.synthetic && !d.plugins.synthetic);
-        assert!(l.settings.report.synthetic_structure && !d.report.synthetic_structure);
-        assert!(l.settings.vactions.enabled && !d.vactions.enabled);
+        assert!(!l.settings.plugins.enabled && d.plugins.enabled);
+        assert!(!l.settings.plugins.synthetic && d.plugins.synthetic);
+        assert!(!l.settings.report.synthetic_structure && d.report.synthetic_structure);
+        assert!(!l.settings.vactions.enabled && d.vactions.enabled);
         assert!(!l.settings.vactions.pointer && d.vactions.pointer);
         assert!(!l.settings.speech.dictionaries);
         assert_eq!(l.settings.text.tab_width, 4);
@@ -1687,6 +1704,34 @@ multi_press_ms=300\ndouble_tap_guard_ms=20\ninterrupt=\"never\"\nstop_speech_on_
         );
         assert!(!l.settings.braille.flash && d.braille.flash);
         assert!(!l.settings.report.braille && d.report.braille);
+        let e = &l.settings.experimental;
+        let de = &d.experimental;
+        assert!(
+            !e.representation
+                && !e.related
+                && !e.summaries
+                && !e.map_surface
+                && !e.semantic_graph
+                && !e.semantic_alternative
+                && !e.experience
+                && !e.experience_heuristics
+                && !e.experience_model
+                && !e.experience_map
+                && e.learned_weights
+        );
+        assert!(
+            de.representation
+                && de.related
+                && de.summaries
+                && de.map_surface
+                && de.semantic_graph
+                && de.semantic_alternative
+                && de.experience
+                && de.experience_heuristics
+                && de.experience_model
+                && de.experience_map
+                && !de.learned_weights
+        );
         assert_eq!(SETTINGS.len(), 128);
         let l = load_text("[extensions]\ndisabled = [\"demo\"]\n");
         assert_eq!(l.settings.extensions.disabled, ["demo"]);

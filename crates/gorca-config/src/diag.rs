@@ -94,8 +94,8 @@ pub enum DiagMsg {
     /// ADR-0016 PC-0: the file does not parse, the last good version is kept.
     #[error("{0}; the last good version of this profile stays in effect")]
     KeptLastGood(String),
-    /// ADR-0036 §4.3: a reserved experimental key is set without its parent; effective off.
-    #[error("experimental.{key} has no effect without experimental.{needs}")]
+    /// ADR-0036 §4.3: an experimental preview key is set without its parent; effective off.
+    #[error("experimental.{key} is inactive without experimental.{needs}")]
     ExperimentalDependency {
         key: &'static str,
         needs: &'static str,

@@ -505,14 +505,18 @@ mod tests {
             ..Overlay::default()
         };
         let r = save(original, &o).unwrap();
-        assert_eq!(r.upgraded_from, Some(1), "v1 upgrades to schema 6");
+        assert_eq!(
+            r.upgraded_from,
+            Some(1),
+            "v1 upgrades to the current schema"
+        );
         let out = r.text;
         assert!(out.starts_with("# my settings\n"));
         assert!(
             out.contains("# faster please\nrate = 65 # old\npitch = 40"),
             "{out}"
         );
-        assert!(out.contains("schema = 12"), "{out}");
+        assert!(out.contains("schema = 13"), "{out}");
         assert!(out.contains("[keymap.global]\n\"gorca+w\" = \"info.window_title\""));
         let l = load(Some(&out), &Presets::builtin());
         assert!(l.diags.is_empty(), "{:?}", l.diags);
@@ -531,7 +535,7 @@ mod tests {
         let r = save("", &o).unwrap();
         assert_eq!(r.upgraded_from, None, "a new file is not an upgrade");
         let out = r.text;
-        assert!(out.contains("schema = 12"));
+        assert!(out.contains("schema = 13"));
         assert_eq!(
             load(Some(&out), &Presets::builtin()).settings.speech.volume,
             80
@@ -541,8 +545,8 @@ mod tests {
     #[test]
     fn newer_files_and_broken_files_are_refused() {
         assert_eq!(
-            save("schema = 13\n", &Overlay::default()),
-            Err(SaveError::NewerSchema(13))
+            save("schema = 14\n", &Overlay::default()),
+            Err(SaveError::NewerSchema(14))
         );
         // Older files upgrade; a current file triggers no upgrade backup.
         assert_eq!(
@@ -576,10 +580,16 @@ mod tests {
             Some(5)
         );
         assert_eq!(
-            save("schema = 12\n", &Overlay::default())
+            save("schema = 13\n", &Overlay::default())
                 .unwrap()
                 .upgraded_from,
             None
+        );
+        assert_eq!(
+            save("schema = 12\n", &Overlay::default())
+                .unwrap()
+                .upgraded_from,
+            Some(12)
         );
         assert_eq!(
             save("schema = 7\n", &Overlay::default())
@@ -637,7 +647,7 @@ mod input_profile_write_tests {
     use crate::input_profile::{InputMode, ProfileKey};
     use crate::load::load;
 
-    const BASE: &str = "# my settings\nschema = 12\n\n[speech]\n# keep me\nrate = 60\n\n[keymap.global]\n\"gorca+w\" = \"info.window_title\"\n";
+    const BASE: &str = "# my settings\nschema = 13\n\n[speech]\n# keep me\nrate = 60\n\n[keymap.global]\n\"gorca+w\" = \"info.window_title\"\n";
 
     fn site(s: &str) -> ProfileKey {
         ProfileKey::site(s).unwrap()
@@ -659,7 +669,7 @@ mod input_profile_write_tests {
         )
         .unwrap();
         assert!(
-            added.text.starts_with("# my settings\nschema = 12\n"),
+            added.text.starts_with("# my settings\nschema = 13\n"),
             "{}",
             added.text
         );
@@ -785,7 +795,7 @@ mod input_profile_write_tests {
             InputMode::PinFocus
         );
         let cleared = edit_input_profiles(orig, &InputProfileEdit::Clear).unwrap();
-        assert_eq!(cleared.text, "schema = 12\n");
+        assert_eq!(cleared.text, "schema = 13\n");
         assert_eq!(
             edit_input_profiles("", &InputProfileEdit::Clear)
                 .unwrap()
@@ -823,8 +833,8 @@ mod input_profile_write_tests {
     #[test]
     fn schema_and_shape_guards() {
         assert_eq!(
-            edit_input_profiles("schema = 13\n", &InputProfileEdit::Clear),
-            Err(SaveError::NewerSchema(13))
+            edit_input_profiles("schema = 14\n", &InputProfileEdit::Clear),
+            Err(SaveError::NewerSchema(14))
         );
         assert_eq!(
             edit_input_profiles(
@@ -849,7 +859,7 @@ mod input_profile_write_tests {
             .unwrap();
         assert_eq!(
             out.text,
-            "schema = 12\n[[input.profile]]\nsite = \"bad\"\nmode = \"pin-focus\"\n"
+            "schema = 13\n[[input.profile]]\nsite = \"bad\"\nmode = \"pin-focus\"\n"
         );
     }
 }

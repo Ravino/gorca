@@ -1,0 +1,31 @@
+# a schema 12 file: explicit old defaults survive the schema 13 migration
+schema = 12
+
+[speech]
+rate = 60 # trailing comment
+
+[plugins]
+enabled = false
+synthetic = false
+
+[vactions]
+enabled = false
+
+[report]
+synthetic_structure = false
+
+[experimental]
+representation = false
+related = false
+summaries = false
+map_surface = false
+semantic_graph = false
+semantic_alternative = false
+experience = false
+experience_heuristics = false
+experience_model = false
+experience_map = false
+learned_weights = false
+
+[keep_me]
+unknown_key = "kept"

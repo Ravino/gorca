@@ -7,7 +7,7 @@
 use std::fmt::Write as _;
 
 /// Current schema version (ADR-0005 7.3, ADR-0009 section 9).
-pub const SCHEMA: u32 = 12;
+pub const SCHEMA: u32 = 13;
 
 #[derive(Copy, Clone, Debug, Default, Eq, PartialEq, Hash)]
 pub enum Preset {
@@ -1235,7 +1235,7 @@ pub struct ReportSettings {
     /// The warning before a destructive action's second press (ADR-0028 §2.2.1).
     pub destructive_warning: DestructiveWarning,
     /// Show plugin-declared synthetic containers in the published structure (ADR-0029 QS-2;
-    /// default off: users get the page's own structure unless they opt in).
+    /// on by default, off is the kill-switch).
     pub synthetic_structure: bool,
     /// Announce chooser status and match counts (ADR-0034 §2.3, §2.8).
     pub chooser_status: bool,
@@ -1287,7 +1287,7 @@ impl Default for ReportSettings {
             actions_hint: ActionsHint::Off,
             virtual_buttons: true,
             destructive_warning: DestructiveWarning::Full,
-            synthetic_structure: false,
+            synthetic_structure: true,
             chooser_status: true,
             chooser_timeout: true,
             find_wrap: true,
@@ -1500,37 +1500,56 @@ impl Default for SourcesSettings {
     }
 }
 
-/// `[experimental]` (ADR-0036 §4.3, ADR-0037 §4.3, ADR-0039 §7, schema 12): opt-in preview
-/// features. Every key is a Base privacy restart key read once at startup; safe mode forces the
-/// effective values false while the global file stays editable.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+/// `[experimental]` (ADR-0036 §4.3, ADR-0037 §4.3, ADR-0039 §7, schema 13): preview features,
+/// on by default with a kill-switch per key. Every key is a Base privacy restart key read once at
+/// startup; safe mode forces the effective values false while the global file stays editable.
+/// `learned_weights` stays off by default because no qualified weights pack is bundled.
+#[derive(Clone, Debug, Eq, PartialEq)]
 #[allow(clippy::struct_excessive_bools)]
 pub struct ExperimentalSettings {
-    /// Master switch for the R1/R2 presentation field, coverage and alternative (off by default).
+    /// Master switch for the R1/R2 presentation field, coverage and alternative.
     pub representation: bool,
     /// R3/R4a related index and chooser; effective only when `representation` is on.
     pub related: bool,
-    /// Reserved extractive summaries; effective only when `related` is on (stretch).
+    /// Extractive summaries (`browse.gist`, `gist.v1`); effective only when `related` is on.
     pub summaries: bool,
-    /// Reserved map surface feature (ADR-0002 Phase 4); effective only with representation
-    /// and semantic_graph from schema 12.
+    /// Content map surface (ADR-0002 Phase 4); effective only with representation and
+    /// semantic_graph.
     pub map_surface: bool,
     /// Content backend multi-view pipeline and Related v2 (ADR-0037 §4.3).
     pub semantic_graph: bool,
-    /// Separately scored `Uncovered` semantic alternative; reserved in 0.7b.
+    /// Separately scored `Uncovered` semantic alternative.
     pub semantic_alternative: bool,
-    /// Master switch for the local experience layer (schema 12, ADR-0039 §7). Off means no
-    /// collector, no worker, no files and no allocation.
+    /// Master switch for the local experience layer (ADR-0039 §7). Off means no collector, no
+    /// worker, no files and no allocation.
     pub experience: bool,
     /// Deterministic local heuristics `exp.heur.v1`; effective only with `experience`.
     pub experience_heuristics: bool,
-    /// Reserved online recurrent experience model (0.9); effective only with `experience`.
+    /// Online recurrent experience model (0.9); effective only with `experience`.
     pub experience_model: bool,
-    /// Reserved experience-map SOM (0.9); effective only with `experience`.
+    /// Experience-map SOM (0.9); effective only with `experience`.
     pub experience_map: bool,
-    /// Reserved learned weight packs (0.8f); effective only with semantic_graph and a
-    /// verified pack.
+    /// Learned weight packs (0.8f); effective only with semantic_graph and a verified pack.
+    /// Off by default: no qualified pack is bundled.
     pub learned_weights: bool,
+}
+
+impl Default for ExperimentalSettings {
+    fn default() -> Self {
+        Self {
+            representation: true,
+            related: true,
+            summaries: true,
+            map_surface: true,
+            semantic_graph: true,
+            semantic_alternative: true,
+            experience: true,
+            experience_heuristics: true,
+            experience_model: true,
+            experience_map: true,
+            learned_weights: false,
+        }
+    }
 }
 
 impl ExperimentalSettings {
@@ -1540,7 +1559,7 @@ impl ExperimentalSettings {
         self.representation && self.related
     }
 
-    /// Effective summaries: `representation && related && summaries` (reserved).
+    /// Effective summaries: `representation && related && summaries`.
     #[must_use]
     pub const fn summaries_effective(&self) -> bool {
         self.representation && self.related && self.summaries
@@ -1558,15 +1577,14 @@ impl ExperimentalSettings {
         self.representation && self.related && self.semantic_graph
     }
 
-    /// Effective semantic alternative (reserved in 0.7b):
+    /// Effective semantic alternative:
     /// `representation && semantic_graph && semantic_alternative`.
     #[must_use]
     pub const fn semantic_alternative_effective(&self) -> bool {
         self.representation && self.semantic_graph && self.semantic_alternative
     }
 
-    /// Effective content map surface (schema 12):
-    /// `representation && semantic_graph && map_surface`.
+    /// Effective content map surface: `representation && semantic_graph && map_surface`.
     #[must_use]
     pub const fn map_surface_effective(&self) -> bool {
         self.representation && self.semantic_graph && self.map_surface
@@ -1584,20 +1602,20 @@ impl ExperimentalSettings {
         self.experience && self.experience_heuristics
     }
 
-    /// Effective recurrent model (reserved): `experience && experience_model`.
+    /// Effective recurrent model: `experience && experience_model`.
     #[must_use]
     pub const fn experience_model_effective(&self) -> bool {
         self.experience && self.experience_model
     }
 
-    /// Effective experience map (reserved): `experience && experience_map`.
+    /// Effective experience map: `experience && experience_map`.
     #[must_use]
     pub const fn experience_map_effective(&self) -> bool {
         self.experience && self.experience_map
     }
 
-    /// Effective learned weights (reserved): `representation && semantic_graph &&
-    /// learned_weights` and a verified pack loaded.
+    /// Effective learned weights: `representation && semantic_graph && learned_weights` and a
+    /// verified pack loaded.
     #[must_use]
     pub const fn learned_weights_effective(&self, verified_pack: bool) -> bool {
         self.representation && self.semantic_graph && self.learned_weights && verified_pack
@@ -1651,12 +1669,12 @@ pub struct ExtensionsSettings {
     pub disabled: Vec<String>,
 }
 
-/// `[vactions]` (ADR-0028 VA-1): virtual actions offered by add-ons. A `Base` gate, off by
+/// `[vactions]` (ADR-0028 VA-1): virtual actions offered by add-ons. A `Base` gate, on by
 /// default; `pointer` additionally gates pointer and hover steps (the helper pointer capability
 /// is still required).
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct VactionsSettings {
-    /// Present virtual actions, the actions menu and the Enter rule. Off by default.
+    /// Present virtual actions, the actions menu and the Enter rule. On by default.
     pub enabled: bool,
     /// Allow pointer and hover steps (first-party plans only); needs the helper pointer capability.
     pub pointer: bool,
@@ -1665,17 +1683,18 @@ pub struct VactionsSettings {
 impl Default for VactionsSettings {
     fn default() -> Self {
         Self {
-            enabled: false,
+            enabled: true,
             pointer: true,
         }
     }
 }
 
 /// `[plugins]` (ADR-0026): the WASM plugin runtime. A `Base` section read once at startup; the
-/// runtime is built when the daemon starts, so a change takes effect on the next start.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+/// runtime is built when the daemon starts, so a change takes effect on the next start. On by
+/// default for the pinned first-party add-ons; user packages still need an explicit trust record.
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PluginsSettings {
-    /// Load plugin packages and let them add facts to the fused model. Off by default.
+    /// Load plugin packages and let them add facts to the fused model. On by default.
     pub enabled: bool,
     /// How the interactive handoff to plugins is scheduled (ADR-0026 section 2.4.7).
     pub scheduler: PluginScheduler,
@@ -1683,8 +1702,20 @@ pub struct PluginsSettings {
     pub placement: PluginPlacement,
     /// Whether gorca holds a `/dev/cpu_dma_latency` lease while plugins are active.
     pub idle_lease: PluginIdleLease,
-    /// Build plugin-declared virtual containers (`[[vgroup]]`, ADR-0029 §2.7). Off by default.
+    /// Build plugin-declared virtual containers (`[[vgroup]]`, ADR-0029 §2.7). On by default.
     pub synthetic: bool,
+}
+
+impl Default for PluginsSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            scheduler: PluginScheduler::Labels,
+            placement: PluginPlacement::Auto,
+            idle_lease: PluginIdleLease::Auto,
+            synthetic: true,
+        }
+    }
 }
 
 /// `[plugins] idle_lease`: keep the CPUs out of deep idle states while plugins are active.
@@ -2258,7 +2289,7 @@ const fn classify(section: &str, key: &str) -> (KeyScope, bool, bool) {
         // ADR-0014 section 10: process-wide connector lifecycle and ownership preference.
         (KeyScope::Base, false, true)
     } else if same(section, "experimental") {
-        // ADR-0036 §4.3: process-wide opt-in preview switches, user base file only.
+        // ADR-0036 §4.3: process-wide preview switches, user base file only.
         (KeyScope::Base, false, true)
     } else if same(section, "braille") {
         if same(key, "enabled")
@@ -2555,7 +2586,7 @@ pub static SETTINGS: &[SettingDef] = &[
         SettingType::Enum(DestructiveWarning::NAMES),
         "\"full\"",
     ),
-    row("report", "synthetic_structure", SettingType::Bool, "false"),
+    row("report", "synthetic_structure", SettingType::Bool, "true"),
     row_since("report", "chooser_status", SettingType::Bool, "true", 5),
     row_since("report", "chooser_timeout", SettingType::Bool, "true", 5),
     row_since("report", "find_wrap", SettingType::Bool, "true", 5),
@@ -2608,7 +2639,7 @@ pub static SETTINGS: &[SettingDef] = &[
     ),
     row("terminal", "prompt_regex", SettingType::Str, "\"\""),
     row("terminal", "secret_regex", SettingType::Str, "\"\""),
-    row("plugins", "enabled", SettingType::Bool, "false"),
+    row("plugins", "enabled", SettingType::Bool, "true"),
     row(
         "plugins",
         "scheduler",
@@ -2627,8 +2658,8 @@ pub static SETTINGS: &[SettingDef] = &[
         SettingType::Enum(PluginIdleLease::NAMES),
         "\"auto\"",
     ),
-    row("plugins", "synthetic", SettingType::Bool, "false"),
-    row("vactions", "enabled", SettingType::Bool, "false"),
+    row("plugins", "synthetic", SettingType::Bool, "true"),
+    row("vactions", "enabled", SettingType::Bool, "true"),
     row("vactions", "pointer", SettingType::Bool, "true"),
     row("mouse", "enabled", SettingType::Bool, "true"),
     row(
@@ -2749,52 +2780,46 @@ pub static SETTINGS: &[SettingDef] = &[
         "experimental",
         "representation",
         SettingType::Bool,
-        "false",
+        "true",
         10,
     ),
-    row_restart("experimental", "related", SettingType::Bool, "false", 10),
-    row_restart("experimental", "summaries", SettingType::Bool, "false", 10),
-    row_restart(
-        "experimental",
-        "map_surface",
-        SettingType::Bool,
-        "false",
-        10,
-    ),
+    row_restart("experimental", "related", SettingType::Bool, "true", 10),
+    row_restart("experimental", "summaries", SettingType::Bool, "true", 10),
+    row_restart("experimental", "map_surface", SettingType::Bool, "true", 10),
     row_restart(
         "experimental",
         "semantic_graph",
         SettingType::Bool,
-        "false",
+        "true",
         11,
     ),
     row_restart(
         "experimental",
         "semantic_alternative",
         SettingType::Bool,
-        "false",
+        "true",
         11,
     ),
-    row_restart("experimental", "experience", SettingType::Bool, "false", 12),
+    row_restart("experimental", "experience", SettingType::Bool, "true", 12),
     row_restart(
         "experimental",
         "experience_heuristics",
         SettingType::Bool,
-        "false",
+        "true",
         12,
     ),
     row_restart(
         "experimental",
         "experience_model",
         SettingType::Bool,
-        "false",
+        "true",
         12,
     ),
     row_restart(
         "experimental",
         "experience_map",
         SettingType::Bool,
-        "false",
+        "true",
         12,
     ),
     row_restart(
@@ -2974,6 +2999,29 @@ mod tests {
         assert!(!s.sources.accesskit);
         assert_eq!(s.sources.accesskit_socket, "");
         assert_eq!(s.sources.prefer, SourcePreference::Atspi);
+        assert!(s.report.synthetic_structure);
+        assert!(s.plugins.enabled && s.plugins.synthetic);
+        assert_eq!(s.plugins.scheduler, PluginScheduler::Labels);
+        assert!(s.vactions.enabled && s.vactions.pointer);
+        let e = &s.experimental;
+        assert!(
+            e.representation
+                && e.related
+                && e.summaries
+                && e.map_surface
+                && e.semantic_graph
+                && e.semantic_alternative
+                && e.experience
+                && e.experience_heuristics
+                && e.experience_model
+                && e.experience_map
+        );
+        assert!(!e.learned_weights);
+        assert!(e.map_surface_effective());
+        assert!(e.related_v2_effective());
+        assert!(e.summaries_effective());
+        assert!(e.experience_map_effective());
+        assert!(!e.learned_weights_effective(true));
     }
 
     #[test]
@@ -3165,7 +3213,7 @@ mod tests {
             ]
         );
         let text = defaults_toml();
-        assert!(text.starts_with("schema = 12\n"));
+        assert!(text.starts_with("schema = 13\n"));
         assert!(text.contains("[speech]\nrate = 50\n"));
     }
 
